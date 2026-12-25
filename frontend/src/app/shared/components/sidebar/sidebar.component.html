@@ -1,0 +1,24 @@
+<aside class="sidebar" [class.collapsed]="appState.sidebarCollapsed()">
+  <div class="workspace-pill">
+    <span class="workspace-label">Workspace</span>
+    <span class="workspace-name">{{ appState.activeTenantName() }}</span>
+  </div>
+
+  <nav class="sidebar-nav" aria-label="Workspace navigation">
+    @for (item of navItems; track item.route) {
+      <a
+        class="sidebar-link"
+        (click)="appState.closeSidebarOnMobile()"
+        [routerLink]="item.route"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: !!item.exact }"
+      >
+        {{ item.label }}
+      </a>
+    }
+    @if (auth.user()?.role === 'super_admin') {
+      <a class="sidebar-link"
+        (click)="appState.closeSidebarOnMobile()" routerLink="/admin" routerLinkActive="active">Super Admin</a>
+    }
+  </nav>
+</aside>

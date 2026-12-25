@@ -1,0 +1,30 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="auth-header">
+      <span class="brand">
+        <span class="brand-mark">S</span>
+        <span class="brand-name">STORVA</span>
+      </span>
+      <h1>Continue with Google</h1>
+      @if (valid) {
+        <p class="muted">Sign in to {{ storeHost }}</p>
+      }
+    </div>
+
+    @if (error()) {
+      <div class="alert-error" role="alert">{{ error() }}</div>
+    }
+
+    @if (!valid) {
+      <div class="alert-error" role="alert">This sign-in link is not valid. Go back to the store and try again.</div>
+    } @else if (configured) {
+      <div #googleBtnHost class="google-host"></div>
+    } @else {
+      <div class="alert-error" role="alert">Google Sign-In is not configured yet.</div>
+    }
+
+    @if (loading()) {
+      <p class="auth-footer">Signing in...</p>
+    }
+  </div>
+</div>

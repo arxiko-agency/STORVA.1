@@ -1,0 +1,89 @@
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.header-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.notif-layout {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 1.25rem;
+}
+
+.notif-card,
+.empty-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+}
+
+.notif-list,
+.delivery-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.notif-list li {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.notif-list li.unread {
+  border-left: 4px solid #14532d;
+  background: #f0fdf4;
+}
+
+.notif-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.notif-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  color: #14532d;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.prefs-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.85rem 0 1rem;
+}
+
+.delivery-list li {
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 0.45rem;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 900px) {
+  .notif-layout {
+    grid-template-columns: 1fr;
+  }
+}

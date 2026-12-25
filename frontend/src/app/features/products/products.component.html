@@ -1,0 +1,326 @@
+<section class="page-header">
+  <div>
+    <h1>Products &amp; Inventory</h1>
+    <p class="muted">Active store: <strong>{{ appState.activeTenantName() }}</strong></p>
+  </div>
+  <div class="tab-switch" role="tablist">
+    <button
+      type="button"
+      class="btn-tab"
+      [class.active]="activeTab() === 'products'"
+      (click)="activeTab.set('products')"
+    >
+      Products ({{ totalProducts() }})
+    </button>
+    <button
+      type="button"
+      class="btn-tab"
+      [class.active]="activeTab() === 'categories'"
+      (click)="activeTab.set('categories')"
+    >
+      Categories ({{ categories().length }})
+    </button>
+  </div>
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <p class="muted">Products and categories are strictly isolated per store workspace.</p>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  @if (error()) {
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (inventorySummary(); as inv) {
+    @if (inv.lowStockCount > 0 || inv.outOfStockCount > 0) {
+      <div class="inventory-alerts">
+        @if (inv.lowStockCount > 0) {
+          <span class="alert-pill low">Low stock alerts: {{ inv.lowStockCount }}</span>
+        }
+        @if (inv.outOfStockCount > 0) {
+          <span class="alert-pill out">Out of stock: {{ inv.outOfStockCount }}</span>
+        }
+      </div>
+    }
+  }
+
+  @if (activeTab() === 'products') {
+    <div class="toolbar">
+      <input aria-label="Search products"
+        type="search"
+        class="search-input"
+        placeholder="Search by product name or SKU..."
+        [value]="searchTerm()"
+        (input)="searchTerm.set($any($event.target).value)"
+      />
+      <select aria-label="Filter by category"
+        class="select-input"
+        [value]="filterCategoryId()"
+        (change)="filterCategoryId.set($any($event.target).value); applyFilters()"
+      >
+        <option value="">All categories</option>
+        @for (cat of categories(); track cat.id) {
+          <option [value]="cat.id">{{ cat.name }}</option>
+        }
+      </select>
+      <select aria-label="Filter by stock level"
+        class="select-input"
+        [value]="filterStockStatus()"
+        (change)="filterStockStatus.set($any($event.target).value); applyFilters()"
+      >
+        <option value="">All stock levels</option>
+        <option value="in_stock">In stock</option>
+        <option value="low_stock">Low stock</option>
+        <option value="out_of_stock">Out of stock</option>
+      </select>
+      <button type="button" class="btn-secondary" (click)="applyFilters()">Filter</button>
+      <button type="button" class="btn-primary" (click)="openNewProduct()">+ Add Product</button>
+    </div>
+
+    @if (showProductForm()) {
+      <section class="form-card">
+        <h2>{{ editingProduct() ? 'Edit Product' : 'Add New Product' }}</h2>
+        <form [formGroup]="productForm" (ngSubmit)="saveProduct()" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="prod-name">Product Name</label>
+              <input id="prod-name" type="text" formControlName="name" />
+            </div>
+            <div class="field">
+              <label for="prod-sku">SKU</label>
+              <input id="prod-sku" type="text" formControlName="sku" />
+            </div>
+            <div class="field">
+              <label for="prod-price">Regular Price (INR)</label>
+              <input id="prod-price" type="number" min="0" step="0.01" formControlName="price" />
+            </div>
+            <div class="field">
+              <label for="prod-sale">Sale Price (optional)</label>
+              <input id="prod-sale" type="number" min="0" step="0.01" formControlName="salePrice" />
+            </div>
+            <div class="field">
+              <label for="prod-stock">Stock Quantity</label>
+              <input id="prod-stock" type="number" min="0" formControlName="stockQuantity" />
+            </div>
+            <div class="field">
+              <label for="prod-low">Low Stock Threshold</label>
+              <input id="prod-low" type="number" min="0" formControlName="lowStockThreshold" />
+            </div>
+            <div class="field">
+              <label for="prod-status">Status</label>
+              <select id="prod-status" formControlName="status">
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="archived">Archived</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="prod-desc">Description</label>
+              <textarea id="prod-desc" rows="2" formControlName="description"></textarea>
+            </div>
+          </div>
+
+          <app-ai-assistant
+            [name]="productForm.controls.name.value"
+            [description]="productForm.controls.description.value"
+            (apply)="productForm.patchValue($event)"
+          />
+
+          <div class="images-section">
+            <span class="picker-label">Product Images (JPEG, PNG, WEBP, GIF · max 5 MB)</span>
+            <div class="image-upload-row">
+              <input
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                (change)="onFilesSelected($event)"
+                [disabled]="uploadingImages()"
+              />
+              <div class="url-add">
+                <input type="url" formControlName="imageUrlInput" placeholder="Or paste image URL..." />
+                <button type="button" class="btn-secondary" (click)="addImageUrl()">Add URL</button>
+              </div>
+            </div>
+            @if (formImages().length > 0) {
+              <div class="image-list">
+                @for (img of formImages(); track $index) {
+                  <div class="image-chip">
+                    <span class="img-url">{{ img.url }}</span>
+                    <button type="button" class="btn-remove" (click)="removeImage($index)" aria-label="Remove image">×</button>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+
+          @if (categories().length > 0) {
+            <div class="category-picker">
+              <span class="picker-label">Categories</span>
+              <div class="category-chips">
+                @for (cat of categories(); track cat.id) {
+                  <label class="chip">
+                    <input
+                      type="checkbox"
+                      [checked]="selectedCategoryIds().includes(cat.id)"
+                      (change)="toggleCategorySelection(cat.id)"
+                    />
+                    {{ cat.name }}
+                  </label>
+                }
+              </div>
+            </div>
+          }
+
+          <div class="checkbox-row">
+            <label><input type="checkbox" formControlName="trackInventory" /> Track inventory</label>
+            <label><input type="checkbox" formControlName="isAvailable" /> Available for purchase</label>
+            <label><input type="checkbox" formControlName="isActive" /> Enabled</label>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" (click)="showProductForm.set(false)">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="saving() || uploadingImages()">
+              {{ saving() ? 'Saving...' : editingProduct() ? 'Save Changes' : 'Create Product' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (loading()) {
+      <app-loading-spinner message="Loading products..." />
+    } @else if (products().length === 0) {
+      <div class="empty-card">
+        <h2>No products found</h2>
+        <p class="muted">Add your first product to start managing catalog and inventory.</p>
+      </div>
+    } @else {
+      <div class="items-grid">
+        @for (p of products(); track p.id) {
+          <article class="item-card">
+            <div class="item-top">
+              <div>
+                <h3>{{ p.name }}</h3>
+                <span class="sku">SKU: <code>{{ p.sku }}</code></span>
+              </div>
+              <app-status-badge
+                [variant]="p.isActive && p.stockQuantity > 0 ? 'online' : p.isActive ? 'degraded' : 'offline'"
+                [label]="p.stockQuantity === 0 ? 'out of stock' : p.isActive ? p.status : 'disabled'"
+              />
+            </div>
+
+            <div class="price-row">
+              @if (p.salePrice !== null && p.salePrice !== undefined) {
+                <strong>₹{{ p.salePrice }}</strong>
+                <span class="strike">₹{{ p.price }}</span>
+              } @else {
+                <strong>₹{{ p.price }}</strong>
+              }
+              <span
+                class="stock-pill"
+                [class.low]="p.stockQuantity > 0 && p.stockQuantity <= p.lowStockThreshold"
+                [class.out]="p.stockQuantity === 0"
+              >
+                Stock: {{ p.stockQuantity }}
+              </span>
+            </div>
+
+            <p class="cats">{{ categoryNames(p.categoryIds) }}</p>
+
+            <div class="item-actions">
+              <button type="button" class="btn-secondary" (click)="openEditProduct(p)">Edit</button>
+              <button type="button" class="btn-secondary" (click)="toggleProductEnabled(p)">
+                {{ p.isActive ? 'Disable' : 'Enable' }}
+              </button>
+              <button type="button" class="btn-danger" (click)="deleteProduct(p)">Delete</button>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav class="pagination" aria-label="Product pagination">
+          <button type="button" class="btn-secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">
+            Previous
+          </button>
+          <span class="page-info">Page {{ page() }} of {{ totalPages() }}</span>
+          <button type="button" class="btn-secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">
+            Next
+          </button>
+        </nav>
+      }
+    }
+  } @else {
+    <div class="toolbar">
+      <button type="button" class="btn-primary" (click)="openNewCategory()">+ Add Category</button>
+    </div>
+
+    @if (showCategoryForm()) {
+      <section class="form-card">
+        <h2>{{ editingCategory() ? 'Edit Category' : 'Add Category' }}</h2>
+        <form [formGroup]="categoryForm" (ngSubmit)="saveCategory()" novalidate>
+          <div class="form-grid">
+            <div class="field">
+              <label for="cat-name">Category Name</label>
+              <input id="cat-name" type="text" formControlName="name" />
+            </div>
+            <div class="field">
+              <label for="cat-img">Image URL</label>
+              <input id="cat-img" type="url" formControlName="imageUrl" placeholder="https://..." />
+            </div>
+            <div class="field">
+              <label for="cat-sort">Sort Order</label>
+              <input id="cat-sort" type="number" min="0" formControlName="sortOrder" />
+            </div>
+            <div class="field full">
+              <label for="cat-desc">Description</label>
+              <textarea id="cat-desc" rows="2" formControlName="description"></textarea>
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <label><input type="checkbox" formControlName="isActive" /> Active</label>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" (click)="showCategoryForm.set(false)">Cancel</button>
+            <button type="submit" class="btn-primary" [disabled]="saving()">
+              {{ saving() ? 'Saving...' : editingCategory() ? 'Save Category' : 'Create Category' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+
+    @if (categories().length === 0) {
+      <div class="empty-card">
+        <h2>No categories yet</h2>
+        <p class="muted">Create categories to organize your store's products.</p>
+      </div>
+    } @else {
+      <div class="items-grid">
+        @for (cat of categories(); track cat.id) {
+          <article class="item-card">
+            <div class="item-top">
+              <div>
+                <h3>{{ cat.name }}</h3>
+                <span class="sku"><code>{{ cat.slug }}</code></span>
+              </div>
+              <app-status-badge [variant]="cat.isActive ? 'online' : 'offline'" [label]="cat.isActive ? 'active' : 'hidden'" />
+            </div>
+            @if (cat.description) {
+              <p class="cats">{{ cat.description }}</p>
+            }
+            <div class="item-actions">
+              <button type="button" class="btn-secondary" (click)="openEditCategory(cat)">Edit</button>
+              <button type="button" class="btn-danger" (click)="deleteCategory(cat)">Delete</button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+}

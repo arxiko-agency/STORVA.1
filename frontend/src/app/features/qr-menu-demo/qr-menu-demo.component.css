@@ -1,0 +1,10 @@
+.warning { padding: 0.75rem 1rem; border: 1px solid var(--color-warning); border-radius: var(--radius-md); background: #fef3c7; }
+.layout { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
+label { display: block; margin: 0.75rem 0 0.25rem; font-weight: 600; }
+input { width: 100%; min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); font: inherit; }
+.add { margin-top: 1rem; min-height: 44px; padding: 0 1.25rem; border: 0; border-radius: var(--radius-sm); background: var(--color-primary); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.error { color: var(--color-danger); }
+.phone { max-width: 360px; min-height: 320px; padding: 1.25rem; border: 8px solid var(--color-text); border-radius: 28px; background: var(--color-surface); overflow-wrap: anywhere; }
+.row { display: flex; align-items: center; gap: 0.75rem; padding: 0.4rem 0; border-bottom: 1px solid var(--color-border); }
+.row span:first-child { flex: 1; min-width: 0; }
+.row button { min-width: 36px; min-height: 36px; border: 0; background: none; cursor: pointer; color: var(--color-danger); }

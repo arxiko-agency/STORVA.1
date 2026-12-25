@@ -1,0 +1,133 @@
+<section class="page-header">
+  <div>
+    <h1>Subscription &amp; Billing</h1>
+    <p class="muted">Manage your STORVA plan, feature entitlements, and billing cycle.</p>
+  </div>
+  <div class="interval-toggle">
+    <button
+      type="button"
+      [class.active]="interval() === 'monthly'"
+      (click)="setInterval('monthly')"
+    >
+      Monthly
+    </button>
+    <button
+      type="button"
+      [class.active]="interval() === 'yearly'"
+      (click)="setInterval('yearly')"
+    >
+      Yearly (2 months free)
+    </button>
+  </div>
+</section>
+
+@if (loading()) {
+  <app-loading-spinner message="Loading subscription details..." />
+} @else if (error()) {
+  <div class="alert-error" role="alert">{{ error() }}</div>
+} @else if (overview()) {
+  @if (overview(); as ov) {
+  <section class="current-card">
+    <div>
+      <span class="plan-pill">{{ ov.entitlements.planName }} Plan</span>
+      <h2>Status: {{ ov.subscription.status | titlecase }}</h2>
+      @if (ov.subscription.currentPeriodEnd) {
+        <p class="muted">
+          {{ ov.subscription.cancelAtPeriodEnd ? 'Ends on' : 'Expires on' }}:
+          <strong>{{ ov.subscription.currentPeriodEnd | date: 'mediumDate' }}</strong>
+        </p>
+      }
+      @if (ov.subscription.scheduledPlanId) {
+        <p class="muted">
+          {{ ov.entitlements.effectivePlanId === 'free' ? 'Your scheduled plan is ready. Choose it below to pay and activate:' : 'At renewal you switch to:' }}
+          <strong>{{ scheduledPlanName() }} ({{ ov.subscription.scheduledInterval }})</strong>
+          @if (ov.entitlements.effectivePlanId !== 'free') {
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="keepCurrentPlan()">Keep current plan</button>
+          }
+        </p>
+      }
+    </div>
+
+    <div class="usage-stats">
+      <div>
+        <span>Products</span>
+        <strong>{{ ov.usage.products }} / {{ ov.entitlements.productLimit }}</strong>
+      </div>
+      <div>
+        <span>Monthly Orders</span>
+        <strong>{{ ov.usage.ordersThisMonth }} / {{ ov.entitlements.orderLimit ?? 'Unlimited' }}</strong>
+      </div>
+      <div>
+        <span>AI Studio</span>
+        <strong>{{ ov.aiAvailable === false ? 'Coming soon' : ov.entitlements.isUnlimitedAi ? 'Unlimited' : ov.entitlements.aiStudioAllowed ? ov.entitlements.aiCreditsMonthly + '/mo' : 'Locked' }}</strong>
+      </div>
+    </div>
+
+    @if (ov.subscription.status === 'active' || ov.subscription.status === 'trialing') {
+      <div>
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelSubscription()">
+          Cancel Subscription
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (pendingCheckout(); as sess) {
+    <section class="test-checkout-card">
+      <h3>Razorpay Test Sandbox — {{ sess.planName }} ({{ sess.interval }})</h3>
+      <p class="muted">Amount: <strong>₹{{ sess.amountPaise / 100 }}</strong></p>
+      <div class="actions">
+        <button type="button" class="btn-primary" [disabled]="busy()" (click)="confirmSimulatedCheckout()">
+          Simulate Successful Payment
+        </button>
+        <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelSimulatedCheckout()">
+          Cancel
+        </button>
+      </div>
+    </section>
+  }
+
+  <section class="plans-grid">
+    @for (plan of ov.plans; track plan.id) {
+      <article class="plan-card" [class.recommended]="plan.recommended" [class.current]="isCurrentPlan(plan.id)">
+        <div class="plan-head">
+          <h3>{{ plan.name }}</h3>
+          @if (plan.recommended) {
+            <span class="rec-badge">Recommended</span>
+          }
+        </div>
+        <p class="price">
+          ₹{{ interval() === 'yearly' ? plan.priceYearlyInr : plan.priceMonthlyInr }}
+          <small>/ {{ interval() === 'yearly' ? 'year' : 'month' }}</small>
+        </p>
+        <p class="muted">{{ plan.summary }}</p>
+        <ul class="plan-limits">
+          <li>Up to {{ plan.productLimit | number }} products</li>
+          <li>{{ plan.orderLimit ? (plan.orderLimit | number) + ' orders/month' : 'Unlimited orders' }}</li>
+          <li>{{ plan.storageMb >= 1024 ? (plan.storageMb / 1024) + ' GB' : plan.storageMb + ' MB' }} storage</li>
+          <li>{{ ov.aiAvailable === false ? 'AI Studio: Coming soon' : plan.aiCreditsMonthly === -1 ? 'Unlimited AI Studio' : plan.aiCreditsMonthly > 0 ? plan.aiCreditsMonthly + ' AI credits/mo' : 'AI Studio locked' }}</li>
+        </ul>
+        <div class="plan-actions">
+          @if (isCurrentPlan(plan.id)) {
+            <button type="button" class="btn-secondary" disabled>Current Plan</button>
+          } @else if (plan.id !== 'free') {
+            <button type="button" class="btn-primary" [disabled]="busy()" (click)="selectPlan(plan)">
+              Choose {{ plan.name }}
+            </button>
+            @if (plan.trialDays > 0 && ov.subscription.status === 'free' && !ov.subscription.trialEndsAt) {
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="busy()"
+                (click)="startTrial(plan.id === 'pro' ? 'pro' : 'growth')"
+              >
+                Start {{ plan.trialDays }}d Free Trial
+              </button>
+            }
+          }
+        </div>
+      </article>
+    }
+  </section>
+  }
+}

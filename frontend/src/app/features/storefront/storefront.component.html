@@ -1,0 +1,229 @@
+@if (loading()) {
+  <div class="sf-loading">
+    <div class="sk-grid" role="status" aria-label="Loading storefront">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="sk-card"></div> }
+    </div>
+  </div>
+} @else if (error()) {
+  <div class="sf-error">
+    <h1>Storefront Unavailable</h1>
+    <p>{{ error() }}</p>
+    <a [href]="platformUrl">Return to STORVA</a>
+  </div>
+} @else {
+  @if (data(); as sf) {
+  <div class="storefront" [ngClass]="variant()" [ngStyle]="themeVars()">
+    @if (sf.theme.announcementBar.enabled && sf.theme.announcementBar.text) {
+      <div class="sf-announcement">{{ sf.theme.announcementBar.text }}</div>
+    }
+
+    <header class="sf-header" [class.centered]="sf.theme.layout.headerStyle === 'centered'">
+      <div class="sf-brand">
+        @if (sf.theme.logoUrl || sf.store.logoUrl) {
+          <img [src]="sf.theme.logoUrl || sf.store.logoUrl" [alt]="sf.store.name" class="sf-logo" />
+        } @else {
+          <span class="sf-logo-mark">{{ sf.store.name.charAt(0) }}</span>
+        }
+        <div>
+          <strong class="sf-name">{{ sf.store.name }}</strong>
+          <span class="sf-domain">{{ sf.store.domain }}</span>
+        </div>
+      </div>
+
+      <div class="sf-header-actions">
+        @if (sf.theme.layout.showSearch) {
+          <div class="sf-search">
+            <input aria-label="Search products"
+              type="search"
+              placeholder="Search products..."
+              [value]="searchTerm()"
+              (input)="searchTerm.set($any($event.target).value)"
+              (keyup.enter)="applySearch()"
+            />
+            <button type="button" (click)="applySearch()">Search</button>
+          </div>
+        }
+        <a class="sf-orders-link" [routerLink]="storeLink(sf.store.slug, 'orders')">Orders</a>
+        <button type="button" class="sf-cart-btn" (click)="cartOpen.set(true)">
+          Cart ({{ cartService.itemCount() }})
+        </button>
+      </div>
+    </header>
+
+    @if (sf.theme.banner.showBanner) {
+      <section
+        class="sf-banner"
+        [style.backgroundImage]="sf.theme.banner.imageUrl ? 'url(' + sf.theme.banner.imageUrl + ')' : ''"
+      >
+        <div class="sf-banner-content">
+          <h1>{{ sf.theme.banner.title }}</h1>
+          <p>{{ sf.theme.banner.subtitle }}</p>
+          <a href="#catalog" class="sf-cta" (click)="scrollToCatalog($event)">{{ sf.theme.banner.ctaLabel }}</a>
+        </div>
+      </section>
+    }
+
+    <main id="catalog" class="sf-main">
+      @if (sf.theme.layout.showCategoryFilter && sf.categories.length > 0) {
+        <div class="sf-categories">
+          <button
+            type="button"
+            class="cat-pill"
+            [class.active]="selectedCategoryId() === ''"
+            (click)="selectCategory('')"
+          >
+            All
+          </button>
+          @for (cat of sf.categories; track cat.id) {
+            <button
+              type="button"
+              class="cat-pill"
+              [class.active]="selectedCategoryId() === cat.id"
+              (click)="selectCategory(cat.id)"
+            >
+              {{ cat.name }}
+            </button>
+          }
+        </div>
+      }
+
+      @if (sf.products.length === 0) {
+        <div class="sf-empty">No matching products found in {{ sf.store.name }}.</div>
+      } @else {
+        <div class="sf-grid" [attr.data-cols]="sf.theme.layout.productColumns">
+          @for (p of sf.products; track p.id) {
+            <a
+              class="sf-card"
+              [class]="'sf-card card-' + sf.theme.layout.cardStyle"
+              [routerLink]="storeLink(sf.store.slug, 'products', p.slug)"
+              (pointerenter)="preload(p.slug)"
+            >
+              <div class="sf-card-img">
+                @if (p.images.length > 0) {
+                  <img
+                    [src]="p.images[0].url"
+                    [alt]="p.images[0].alt || p.name"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                } @else {
+                  <div class="sf-img-placeholder">{{ p.name.charAt(0) }}</div>
+                }
+              </div>
+              <div class="sf-card-body">
+                <h3>{{ p.name }}</h3>
+                @if (sf.ratings?.[p.id]; as r) {
+                  <small>★ {{ r.average }} ({{ r.count }})</small>
+                }
+                <div class="sf-price-row">
+                  @if (p.salePrice !== null && p.salePrice !== undefined) {
+                    <strong>₹{{ p.salePrice }}</strong>
+                    <span class="sf-strike">₹{{ p.price }}</span>
+                  } @else {
+                    <strong>₹{{ p.price }}</strong>
+                  }
+                  <span class="sf-avail" [class.out]="!p.isAvailable || (p.trackInventory && p.stockQuantity <= 0)">
+                    {{ p.isAvailable && (!p.trackInventory || p.stockQuantity > 0) ? 'In Stock' : 'Out of Stock' }}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="sf-add-btn"
+                  [attr.aria-busy]="adding() === p.id"
+                  [disabled]="adding() === p.id || !p.isAvailable || (p.trackInventory && p.stockQuantity <= 0)"
+                  (click)="addToCart(p.id, $event)"
+                >
+                  {{ !p.isAvailable || (p.trackInventory && p.stockQuantity <= 0) ? 'Out of Stock' : adding() === p.id ? 'Adding…' : 'Add to Cart' }}
+                </button>
+              </div>
+            </a>
+          }
+        </div>
+
+        @if (sf.pagination.totalPages > 1) {
+          <nav class="sf-pagination">
+            <button type="button" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+            <span>Page {{ sf.pagination.page }} of {{ sf.pagination.totalPages }}</span>
+            <button type="button" [disabled]="page() >= sf.pagination.totalPages" (click)="goToPage(page() + 1)">Next</button>
+          </nav>
+        }
+      }
+    </main>
+
+    <footer class="sf-footer">
+      <div>
+        <strong>{{ sf.store.name }}</strong>
+        @if (sf.store.description) {
+          <p>{{ sf.store.description }}</p>
+        }
+      </div>
+      <div class="sf-contact">
+        @if (sf.store.contactEmail) {
+          <div>Email: {{ sf.store.contactEmail }}</div>
+        }
+        @if (sf.store.contactPhone) {
+          <div>Phone: {{ sf.store.contactPhone }}</div>
+        }
+        @if (sf.store.address) {
+          <div>{{ sf.store.address.city }}, {{ sf.store.address.state }}</div>
+        }
+      </div>
+    </footer>
+
+    @if (cartOpen()) {
+      <div class="sf-drawer-backdrop" (click)="cartOpen.set(false)" aria-hidden="true"></div>
+      <aside class="sf-drawer" aria-label="Shopping Cart">
+        <div class="sf-drawer-head">
+          <strong>Your Cart ({{ cartService.itemCount() }})</strong>
+          <button type="button" class="sf-drawer-close" (click)="cartOpen.set(false)">×</button>
+        </div>
+
+        @if (cartService.cart(); as cart) {
+          @if (cart.items.length === 0) {
+            <p class="sf-drawer-empty">Your cart is empty.</p>
+          } @else {
+            <ul class="sf-cart-list">
+              @for (item of cart.items; track item.productId) {
+                <li class="sf-cart-item">
+                  <div class="sf-cart-info">
+                    <strong>{{ item.name }}</strong>
+                    <small>₹{{ item.unitPrice }} × {{ item.quantity }} = ₹{{ item.lineTotal }}</small>
+                    @if (item.stockWarning) {
+                      <span class="sf-stock-warn">{{ item.stockWarning }}</span>
+                    }
+                  </div>
+                  <div class="sf-qty-controls">
+                    <button type="button" (click)="changeCartQty(item.productId, item.quantity - 1)">−</button>
+                    <span>{{ item.quantity }}</span>
+                    <button type="button" (click)="changeCartQty(item.productId, item.quantity + 1)">+</button>
+                    <button type="button" class="sf-rm" (click)="removeFromCart(item.productId)">Remove</button>
+                  </div>
+                </li>
+              }
+            </ul>
+
+            <div class="sf-drawer-foot">
+              <div class="sf-subtotal">
+                <span>Subtotal</span>
+                <strong>₹{{ cart.subtotal }}</strong>
+              </div>
+              <a
+                class="sf-checkout-link"
+                [class.disabled]="cart.hasStockIssues"
+                [routerLink]="cart.hasStockIssues ? null : storeLink(sf.store.slug, 'checkout')"
+              >
+                Proceed to Checkout
+              </a>
+              @if (!cart.hasStockIssues) {
+                @if (whatsappCartLink(sf.store, cart); as wa) {
+                  <a [href]="wa" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:0.75rem;padding:0.8rem;border-radius:8px;background:#0f6b3a;color:#fff;font-weight:600;text-decoration:none">Order on WhatsApp</a>
+                }
+              }
+            </div>
+          }
+        }
+      </aside>
+    }
+  </div>
+  }
+}

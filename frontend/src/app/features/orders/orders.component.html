@@ -1,0 +1,226 @@
+<section class="page-header">
+  <div>
+    <h1>Orders Management</h1>
+    <p class="muted">Active store: <strong>{{ appState.activeTenantName() }}</strong> · {{ totalOrders() }} order(s)</p>
+  </div>
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <p class="muted">Orders are strictly isolated per store workspace.</p>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  @if (error()) {
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  }
+
+  <div class="toolbar">
+    <input aria-label="Search orders"
+      type="search"
+      class="search-input"
+      placeholder="Search order #, customer name, email, or phone..."
+      [ngModel]="searchTerm()"
+      (ngModelChange)="searchTerm.set($event)"
+      (keyup.enter)="applyFilters()"
+    />
+    <select aria-label="Filter by order status" class="select-input" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); applyFilters()">
+      <option value="">All order statuses</option>
+      <option value="pending">Pending</option>
+      <option value="confirmed">Confirmed</option>
+      <option value="processing">Processing</option>
+      <option value="shipped">Shipped</option>
+      <option value="delivered">Delivered</option>
+      <option value="cancelled">Cancelled</option>
+      <option value="refunded">Refunded</option>
+    </select>
+    <select aria-label="Filter by payment status" class="select-input" [ngModel]="paymentFilter()" (ngModelChange)="paymentFilter.set($event); applyFilters()">
+      <option value="">All payment statuses</option>
+      <option value="pending">Pending</option>
+      <option value="paid">Paid</option>
+      <option value="failed">Failed</option>
+      <option value="refunded">Refunded</option>
+    </select>
+    <button type="button" class="btn-secondary" (click)="applyFilters()">Filter</button>
+  </div>
+
+  @if (loading()) {
+    <app-loading-spinner message="Loading orders..." />
+  } @else if (orders().length === 0) {
+    <div class="empty-card">
+      <h2>No orders found</h2>
+      <p class="muted">Customer orders for this store will appear here.</p>
+    </div>
+  } @else {
+    <div class="orders-layout">
+      <div class="orders-list">
+        @for (o of orders(); track o.id) {
+          <article
+            class="order-card"
+            [class.selected]="selectedOrder()?.id === o.id"
+            tabindex="0"
+            role="button"
+            (click)="openOrder(o)"
+            (keyup.enter)="openOrder(o)"
+          >
+            <div class="order-top">
+              <div>
+                <strong>{{ o.orderNumber }}</strong>
+                <div class="order-cust">{{ o.customer.fullName }} · {{ o.customer.phone }}</div>
+              </div>
+              <app-status-badge [variant]="badgeVariant(o.orderStatus)" [label]="o.orderStatus" />
+            </div>
+            <div class="order-bottom">
+              <span>{{ o.items.length }} item(s) · {{ o.paymentMethod | uppercase }} ({{ o.paymentStatus }})</span>
+              <strong>₹{{ o.pricing.total }}</strong>
+            </div>
+          </article>
+        }
+
+        @if (totalPages() > 1) {
+          <nav class="pagination">
+            <button type="button" class="btn-secondary" [disabled]="page() <= 1" (click)="goToPage(page() - 1)">Previous</button>
+            <span>Page {{ page() }} of {{ totalPages() }}</span>
+            <button type="button" class="btn-secondary" [disabled]="page() >= totalPages()" (click)="goToPage(page() + 1)">Next</button>
+          </nav>
+        }
+      </div>
+
+      @if (selectedOrder(); as detail) {
+        <aside class="detail-panel">
+          <div class="detail-head">
+            <div>
+              <h2>{{ detail.orderNumber }}</h2>
+              <small class="muted">{{ detail.createdAt | date: 'medium' }}</small>
+            </div>
+            <app-status-badge [variant]="badgeVariant(detail.orderStatus)" [label]="detail.orderStatus" />
+          </div>
+
+          <div class="detail-section">
+            <h3>Customer &amp; Shipping</h3>
+            <p>{{ detail.customer.fullName }} · {{ detail.customer.email }} · {{ detail.customer.phone }}</p>
+            <p class="muted">
+              {{ detail.shippingAddress.line1 }}, {{ detail.shippingAddress.city }},
+              {{ detail.shippingAddress.state }} {{ detail.shippingAddress.postalCode }}
+            </p>
+          </div>
+
+          <div class="detail-section">
+            <h3>Items</h3>
+            <ul class="detail-items">
+              @for (item of detail.items; track item.productId) {
+                <li>
+                  <span>{{ item.name }} × {{ item.quantity }}</span>
+                  <strong>₹{{ item.lineTotal }}</strong>
+                </li>
+              }
+            </ul>
+            <div class="detail-totals">
+              <div><span>Subtotal</span><span>₹{{ detail.pricing.subtotal }}</span></div>
+              <div><span>Shipping</span><span>₹{{ detail.pricing.shippingFee }}</span></div>
+              <div><span>Tax (GST)</span><span>₹{{ detail.pricing.taxAmount }}</span></div>
+              <div class="grand"><strong>Total</strong><strong>₹{{ detail.pricing.total }}</strong></div>
+            </div>
+            <div style="margin-top: 8px;">
+              <button type="button" class="btn-secondary" (click)="loadInvoice(detail)">View GST Invoice</button>
+            </div>
+          </div>
+
+          @if (activeInvoice(); as inv) {
+            <div class="detail-section" style="background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong>Invoice {{ inv.invoiceNumber }}</strong>
+                <button type="button" class="btn-secondary" (click)="printInvoice()">Print</button>
+              </div>
+              <p class="muted">{{ inv.seller.legalName }} @if (inv.seller.gstin) { · GSTIN: {{ inv.seller.gstin }} }</p>
+              <p class="muted">
+                CGST: ₹{{ inv.taxBreakdown.cgst }} · SGST: ₹{{ inv.taxBreakdown.sgst }} · IGST: ₹{{ inv.taxBreakdown.igst }}
+              </p>
+              <p><small>{{ inv.taxBreakdown.amountInWords }}</small></p>
+            </div>
+          }
+
+          @if (detail.paymentMethod === 'cod' && detail.paymentStatus === 'pending' && detail.orderStatus !== 'cancelled') {
+            <div class="detail-section">
+              <h3>COD Payment Collection</h3>
+              <div class="status-form">
+                <button type="button" class="btn-primary" [disabled]="updating()" (click)="markCodPayment(detail, 'paid')">
+                  Mark COD Collected (Paid)
+                </button>
+                <button type="button" class="btn-secondary" [disabled]="updating()" (click)="markCodPayment(detail, 'failed')">
+                  Mark Payment Failed
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (detail.paymentStatus === 'paid' && refundable(detail) > 0 && detail.orderStatus !== 'refunded' && detail.refund?.status !== 'pending') {
+            <div class="detail-section">
+              <h3>Refund Management</h3>
+              @if (detail.refundedAmount) {
+                <p>Refunded ₹{{ detail.refundedAmount }} of ₹{{ detail.pricing.total }}</p>
+              }
+              <div class="status-form">
+                <input aria-label="Refund reason" type="text" [(ngModel)]="refundReason" placeholder="Refund reason (optional)" />
+                <input aria-label="Refund amount" type="number" min="0.01" step="0.01" [max]="refundable(detail)" [(ngModel)]="refundAmount" [placeholder]="'Amount (max ₹' + refundable(detail) + ')'" />
+                <button type="button" class="btn-secondary" [disabled]="updating()" (click)="issueRefund(detail)">
+                  {{ updating() ? 'Processing...' : 'Refund ₹' + (refundAmount || refundable(detail)) }}
+                </button>
+              </div>
+            </div>
+          } @else if (detail.refund && detail.refund.status !== 'none') {
+            <div class="detail-section">
+              <h3>Refund Status</h3>
+              <p class="muted">
+                Status: <strong>{{ detail.refund.status | uppercase }}</strong>
+                @if (detail.refund.amount) {
+                  · Amount: ₹{{ detail.refund.amount }}
+                }
+                @if (detail.refund.gatewayRefundId) {
+                  · Ref: {{ detail.refund.gatewayRefundId }}
+                }
+              </p>
+            </div>
+          }
+
+          @if (allowedNextStatuses(detail.orderStatus).length > 0) {
+            <div class="detail-section">
+              <h3>Update Status</h3>
+              <div class="status-form">
+                <select aria-label="New order status" [(ngModel)]="nextStatus">
+                  @for (s of allowedNextStatuses(detail.orderStatus); track $index) {
+                    @if (s !== 'refunded' || !detail.refundedAmount) {
+                    <option [value]="s">{{ s | titlecase }}</option>
+                    }
+                  }
+                </select>
+                <input aria-label="Courier" type="text" [(ngModel)]="courier" placeholder="Courier (optional)" />
+                <input aria-label="Tracking number" type="text" [(ngModel)]="trackingNumber" placeholder="Tracking # (optional)" />
+                <input aria-label="Status note" type="text" [(ngModel)]="statusNote" placeholder="Status note / cancellation reason" />
+                <button type="button" class="btn-primary" [disabled]="updating()" (click)="submitStatusUpdate()">
+                  {{ updating() ? 'Updating...' : 'Apply Status Update' }}
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="detail-section">
+            <h3>Status History</h3>
+            <ul class="history-list">
+              @for (h of detail.statusHistory; track $index) {
+                <li>
+                  <strong>{{ h.status | titlecase }}</strong>
+                  <small>{{ h.changedAt | date: 'short' }} · {{ h.actorRole }}</small>
+                  @if (h.note) {
+                    <p>{{ h.note }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </aside>
+      }
+    </div>
+  }
+}

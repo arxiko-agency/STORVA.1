@@ -1,0 +1,116 @@
+<section class="page-header">
+  <div>
+    <h1>Coupons &amp; Discounts</h1>
+    <p class="muted">Active store: <strong>{{ appState.activeTenantName() }}</strong></p>
+  </div>
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <p class="muted">Coupons are isolated per store.</p>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  @if (error()) {
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  }
+
+  <div class="coupons-layout">
+    <form class="coupon-form-card" [formGroup]="form" (ngSubmit)="submit()">
+      <h2>{{ editingId() ? 'Edit Coupon' : 'Create Coupon' }}</h2>
+
+      <div class="field">
+        <label for="cp-code">Coupon Code</label>
+        <input id="cp-code" type="text" formControlName="code" placeholder="e.g. SAVE20" />
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="cp-type">Discount Type</label>
+          <select id="cp-type" formControlName="discountType">
+            <option value="percent">Percentage (%)</option>
+            <option value="fixed">Fixed Amount (₹)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="cp-val">Value</label>
+          <input id="cp-val" type="number" formControlName="discountValue" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="cp-min">Min Order (₹)</label>
+          <input id="cp-min" type="number" formControlName="minOrderAmount" />
+        </div>
+        <div class="field">
+          <label for="cp-max">Max Discount (₹)</label>
+          <input id="cp-max" type="number" formControlName="maxDiscountAmount" placeholder="Optional" />
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="cp-limit">Usage Limit</label>
+          <input id="cp-limit" type="number" formControlName="usageLimit" placeholder="Unlimited" />
+        </div>
+        <div class="field">
+          <label for="cp-exp">Expiry Date</label>
+          <input id="cp-exp" type="date" formControlName="expiresAt" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="cp-desc">Description (optional)</label>
+        <input id="cp-desc" type="text" formControlName="description" />
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving...' : (editingId() ? 'Save Changes' : 'Create Coupon') }}
+        </button>
+        @if (editingId()) {
+          <button type="button" class="btn-secondary" (click)="resetForm()">Cancel</button>
+        }
+      </div>
+    </form>
+
+    <div class="coupons-list-card">
+      <h2>Store Coupons</h2>
+      @if (loading()) {
+        <app-loading-spinner message="Loading coupons..." />
+      } @else if (coupons().length === 0) {
+        <p class="muted">No coupons created for this store yet.</p>
+      } @else {
+        <div class="coupon-items">
+          @for (c of coupons(); track c.id) {
+            <article class="coupon-item">
+              <div>
+                <div class="coupon-top">
+                  <strong>{{ c.code }}</strong>
+                  <span class="badge" [class.active]="c.isActive">{{ c.isActive ? 'Active' : 'Inactive' }}</span>
+                </div>
+                <p class="muted">
+                  {{ c.discountType === 'percent' ? c.discountValue + '% OFF' : '₹' + c.discountValue + ' OFF' }}
+                  · Min ₹{{ c.minOrderAmount }}
+                  · Used {{ c.usedCount }}{{ c.usageLimit ? '/' + c.usageLimit : '' }}
+                  @if (c.expiresAt) {
+                    · Expires {{ c.expiresAt | date: 'mediumDate' }}
+                  }
+                </p>
+              </div>
+              <div class="coupon-actions">
+                <button type="button" class="btn-secondary" (click)="startEdit(c)">Edit</button>
+                <button type="button" class="btn-secondary" (click)="toggleActive(c)">
+                  {{ c.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+                <button type="button" class="btn-secondary" (click)="deleteCoupon(c)">Delete</button>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </div>
+  </div>
+}

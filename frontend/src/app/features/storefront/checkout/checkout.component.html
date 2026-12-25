@@ -1,0 +1,275 @@
+<div class="co-page">
+  <div class="co-container">
+    <a class="co-back" [routerLink]="storeLink(slug())">← Back to Storefront</a>
+
+    @if (loading()) {
+      <div class="co-center">
+        <app-loading-spinner message="Calculating order summary..." />
+      </div>
+    } @else if (confirmation()) {
+      @if (confirmation(); as order) {
+      <section class="co-success-card">
+        <span class="co-badge">Order Confirmed</span>
+        <h1>Thank you for your order!</h1>
+        <p class="muted">Order Number: <strong>{{ order.orderNumber }}</strong></p>
+
+        <div class="co-summary-rows">
+          <div><span>Payment Method</span><strong>{{ order.paymentMethod | uppercase }}</strong></div>
+          <div><span>Order Status</span><strong>{{ order.orderStatus | titlecase }}</strong></div>
+          <div><span>Total</span><strong>₹{{ order.pricing.total }}</strong></div>
+        </div>
+
+        <div class="co-success-actions">
+          <a class="btn-primary" [routerLink]="storeLink(slug(), 'orders')">View Your Orders</a>
+          <a class="btn-secondary" [routerLink]="storeLink(slug())">Continue Shopping</a>
+        </div>
+      </section>
+      }
+    } @else if (pendingPaymentSession()) {
+      @if (pendingPaymentSession(); as paySession) {
+        <section class="co-success-card">
+          <span class="co-badge">Razorpay Test Sandbox</span>
+          <h1>Complete Online Payment</h1>
+          <p class="muted">
+            Order <strong>{{ paySession.orderNumber }}</strong> · Amount:
+            <strong>₹{{ paySession.amountPaise / 100 }}</strong>
+          </p>
+          <p class="muted">
+            Razorpay API keys are not configured in this local environment; using backend-signed test mode.
+          </p>
+          <div class="co-success-actions">
+            <button type="button" class="btn-primary" [disabled]="submitting()" (click)="completeSimulatedTestPayment()">
+              {{ submitting() ? 'Verifying...' : 'Simulate Successful Payment' }}
+            </button>
+            <button type="button" class="btn-secondary" [disabled]="submitting()" (click)="cancelSimulatedTestPayment()">
+              Cancel Payment
+            </button>
+          </div>
+        </section>
+      }
+    } @else if (unpaidOrder()) {
+      @if (unpaidOrder(); as order) {
+        <section class="co-success-card">
+          <span class="co-badge">Payment Pending</span>
+          <h1>Your order is not confirmed yet</h1>
+          <p class="muted">
+            Order <strong>{{ order.orderNumber }}</strong> · ₹{{ order.pricing.total }}. Unpaid orders are
+            cancelled after 30 minutes.
+          </p>
+          @if (error()) {
+            <div class="alert-error" role="alert">{{ error() }}</div>
+          }
+          <div class="co-success-actions">
+            <button type="button" class="btn-primary" [disabled]="submitting()" (click)="retryPayment()">
+              {{ submitting() ? 'Opening payment...' : 'Retry Payment' }}
+            </button>
+            <a class="btn-secondary" [routerLink]="storeLink(slug())">Back to Store</a>
+          </div>
+        </section>
+      }
+    } @else if (error() && !quote()) {
+      <section class="co-error-card">
+        <h1>Cannot proceed to checkout</h1>
+        <p>{{ error() }}</p>
+        <a class="btn-primary" [routerLink]="storeLink(slug())">Return to Store</a>
+      </section>
+    } @else {
+      @if (quote(); as q) {
+      <h1>Checkout · {{ q.store.name }}</h1>
+
+      @if (error()) {
+        <div class="alert-error" role="alert">{{ error() }}</div>
+      }
+
+      <div class="co-layout">
+        <form [formGroup]="form" (ngSubmit)="submitOrder()" class="co-form-card" novalidate>
+          <h2>Customer Details</h2>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="co-name">Full Name</label>
+              <input id="co-name" type="text" formControlName="fullName" />
+              @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+                <span class="field-error">Full name is required.</span>
+              }
+            </div>
+            <div class="field">
+              <label for="co-email">Email</label>
+              <input id="co-email" type="email" formControlName="email" (blur)="onEmailBlur()" />
+              @if (form.controls.email.touched && form.controls.email.invalid) {
+                <span class="field-error">Valid email is required.</span>
+              }
+            </div>
+            <div class="field">
+              <label for="co-phone">Phone Number</label>
+              <input id="co-phone" type="tel" formControlName="phone" placeholder="+91 9876543210" />
+              @if (form.controls.phone.touched && form.controls.phone.invalid) {
+                <span class="field-error">Valid phone number is required.</span>
+              }
+            </div>
+          </div>
+
+          @if (q.cartRemindersAvailable) {
+            <label class="check-row">
+              <input type="checkbox" [(ngModel)]="reminderConsent" [ngModelOptions]="{ standalone: true }" (change)="saveReminderConsent()" />
+              Email me a reminder if I don't finish this order. I can unsubscribe at any time.
+            </label>
+          }
+
+          <h2>Shipping Address</h2>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="co-s1">Address Line 1</label>
+              <input id="co-s1" type="text" formControlName="shipLine1" />
+            </div>
+            <div class="field full">
+              <label for="co-s2">Address Line 2 (optional)</label>
+              <input id="co-s2" type="text" formControlName="shipLine2" />
+            </div>
+            <div class="field">
+              <label for="co-scity">City</label>
+              <input id="co-scity" type="text" formControlName="shipCity" />
+            </div>
+            <div class="field">
+              <label for="co-sstate">State</label>
+              <select id="co-sstate" formControlName="shipState" (change)="refreshQuote()">
+                <option value="">Select state</option>
+                @for (s of states; track s) {
+                  <option [value]="s">{{ s }}</option>
+                }
+              </select>
+            </div>
+            <div class="field">
+              <label for="co-spin">Postal Code</label>
+              <input id="co-spin" type="text" formControlName="shipPostalCode" />
+            </div>
+            <div class="field">
+              <label for="co-scountry">Country</label>
+              <input id="co-scountry" type="text" formControlName="shipCountry" />
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input type="checkbox" formControlName="sameAsShipping" />
+            Billing address is same as shipping address
+          </label>
+
+          @if (!form.controls.sameAsShipping.value) {
+            <h2>Billing Address</h2>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="co-b1">Billing Address Line 1</label>
+                <input id="co-b1" type="text" formControlName="billLine1" />
+              </div>
+              <div class="field">
+                <label for="co-bcity">City</label>
+                <input id="co-bcity" type="text" formControlName="billCity" />
+              </div>
+              <div class="field">
+                <label for="co-bstate">State</label>
+                <select id="co-bstate" formControlName="billState">
+                  <option value="">Select state</option>
+                  @for (s of states; track s) {
+                    <option [value]="s">{{ s }}</option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <label for="co-bpin">Postal Code</label>
+                <input id="co-bpin" type="text" formControlName="billPostalCode" />
+              </div>
+              <div class="field">
+                <label for="co-bcountry">Country</label>
+                <input id="co-bcountry" type="text" formControlName="billCountry" />
+              </div>
+            </div>
+          }
+
+          @if (q.shippingMethods?.length) {
+            <div class="field">
+              <label for="co-ship">Delivery Option</label>
+              <select id="co-ship" [(ngModel)]="shippingMethodId" [ngModelOptions]="{ standalone: true }" (ngModelChange)="refreshQuote()">
+                <option value="">Standard delivery</option>
+                @for (m of q.shippingMethods; track m.id) {
+                  <option [value]="m.id">{{ m.name }}{{ m.estimatedDays ? ' (' + m.estimatedDays + ')' : '' }}</option>
+                }
+              </select>
+            </div>
+          }
+          @if (deliveryError()) {
+            <div class="alert-error" role="alert">{{ deliveryError() }}</div>
+          }
+
+          <h2>Payment Method &amp; Notes</h2>
+          <div class="form-grid">
+            <div class="field">
+              <label for="co-pay">Payment Method</label>
+              <select id="co-pay" formControlName="paymentMethod">
+                @if (q.codAvailable) {
+                  <option value="cod">Cash on Delivery (COD)</option>
+                }
+                @if (q.onlinePaymentAvailable) {
+                  <option value="online">UPI, Card or Net Banking</option>
+                }
+              </select>
+            </div>
+            <div class="field full">
+              <label for="co-notes">Order Notes (optional)</label>
+              <textarea id="co-notes" rows="2" formControlName="notes"></textarea>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary full-btn" [disabled]="submitting() || !!deliveryError() || (!q.codAvailable && !q.onlinePaymentAvailable)">
+            {{ submitting() ? 'Placing Order...' : 'Confirm Order · ₹' + q.pricing.total }}
+          </button>
+        </form>
+
+        <aside class="co-summary-card">
+          <h2>Order Summary</h2>
+          <ul class="summary-items">
+            @for (item of q.items; track item.productId) {
+              <li>
+                <div>
+                  <strong>{{ item.name }}</strong>
+                  <small>Qty: {{ item.quantity }} × ₹{{ item.unitPrice }}</small>
+                </div>
+                <span>₹{{ item.lineTotal }}</span>
+              </li>
+            }
+          </ul>
+
+          <div class="co-coupon-box" style="margin: 12px 0; display: grid; gap: 6px;">
+            <div style="display: flex; gap: 8px;">
+              <input
+                type="text"
+                [(ngModel)]="couponInput"
+                placeholder="Coupon code"
+                style="flex: 1; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px;"
+              />
+              <button type="button" class="btn-secondary" (click)="applyCoupon()">Apply</button>
+              @if (appliedCouponCode()) {
+                <button type="button" class="btn-secondary" (click)="removeCoupon()">Remove</button>
+              }
+            </div>
+            @if (couponError()) {
+              <small style="color: #b91c1c;">{{ couponError() }}</small>
+            }
+          </div>
+
+          <div class="co-summary-rows">
+            <div><span>Subtotal</span><span>₹{{ q.pricing.subtotal }}</span></div>
+            @if (q.pricing.discountAmount && q.pricing.discountAmount > 0) {
+              <div>
+                <span>Discount ({{ q.pricing.couponCode }})</span>
+                <span style="color: #15803d;">-₹{{ q.pricing.discountAmount }}</span>
+              </div>
+            }
+            <div><span>Shipping</span><span>₹{{ q.pricing.shippingFee }}</span></div>
+            <div><span>Tax (GST {{ q.pricing.taxRate }}%)</span><span>₹{{ q.pricing.taxAmount }}</span></div>
+            <div class="total-row"><strong>Total</strong><strong>₹{{ q.pricing.total }}</strong></div>
+          </div>
+        </aside>
+      </div>
+      }
+    }
+  </div>
+</div>

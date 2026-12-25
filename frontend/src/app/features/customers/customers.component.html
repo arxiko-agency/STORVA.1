@@ -1,0 +1,95 @@
+<section class="page-header">
+  <div>
+    <h1>Customers</h1>
+    <p class="muted">Store: <strong>{{ appState.activeTenantName() }}</strong></p>
+  </div>
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  <div class="toolbar">
+    <input aria-label="Search customers"
+      type="search"
+      placeholder="Search by name, email, or phone..."
+      [(ngModel)]="searchTerm"
+      (keyup.enter)="search()"
+    />
+    <button type="button" class="btn-secondary" (click)="search()">Search</button>
+  </div>
+
+  @if (loading()) {
+    <app-loading-spinner message="Loading customers..." />
+  } @else if (error()) {
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  } @else if (customers().length === 0) {
+    <div class="empty-card">
+      <h2>No customers yet</h2>
+      <p class="muted">Customers will appear here automatically when orders are placed.</p>
+    </div>
+  } @else {
+    <div class="customers-layout">
+      <div class="customer-list">
+        @for (c of customers(); track c.id) {
+          <article
+            class="customer-card"
+            [class.selected]="selected()?.customer?.id === c.id"
+            tabindex="0"
+            role="button"
+            (click)="openCustomer(c)"
+            (keyup.enter)="openCustomer(c)"
+          >
+            <div>
+              <strong>{{ c.fullName }}</strong>
+              <p class="muted">{{ c.email }} · {{ c.phone }}</p>
+            </div>
+            <div class="cust-stats">
+              <strong>₹{{ c.totalSpent }}</strong>
+              <small>{{ c.ordersCount }} order(s)</small>
+            </div>
+          </article>
+        }
+      </div>
+
+      @if (selected(); as detail) {
+        <aside class="customer-detail">
+          <h2>{{ detail.customer.fullName }}</h2>
+          <p class="muted">{{ detail.customer.email }} · {{ detail.customer.phone }}</p>
+
+          <div class="field">
+            <label for="cust-tags">Tags (comma-separated)</label>
+            <input id="cust-tags" type="text" [(ngModel)]="tagsInput" placeholder="vip, repeat" />
+          </div>
+          <div class="field">
+            <label for="cust-notes">Notes</label>
+            <textarea id="cust-notes" rows="3" [(ngModel)]="notesInput"></textarea>
+          </div>
+          <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveNotesAndTags()">
+            {{ saving() ? 'Saving...' : 'Save Notes & Tags' }}
+          </button>
+
+          <h3>Order History ({{ detail.orders.length }})</h3>
+          <ul class="order-history">
+            @for (o of detail.orders; track o.id) {
+              <li>
+                <span>{{ o.orderNumber }} · {{ o.orderStatus | titlecase }}</span>
+                <strong>₹{{ o.pricing.total }}</strong>
+              </li>
+            }
+          </ul>
+        </aside>
+      }
+    </div>
+  }
+}
+
+@if (totalPages() > 1) {
+  <nav aria-label="Customer pages" style="display:flex;gap:0.75rem;align-items:center;justify-content:center;margin:1rem 0">
+    <button type="button" class="btn-secondary" [disabled]="page() === 1" (click)="goToPage(page() - 1)">Previous</button>
+    <span>{{ page() }} / {{ totalPages() }}</span>
+    <button type="button" class="btn-secondary" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)">Next</button>
+  </nav>
+}

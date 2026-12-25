@@ -1,0 +1,187 @@
+<section class="stores-header">
+  <div>
+    <h1>Stores &amp; Multi-Tenant Workspaces</h1>
+    <p class="muted">Create, configure, and manage isolated <code>*.storva.online</code> stores.</p>
+  </div>
+  <div class="header-actions">
+    @if (isSuperAdmin()) {
+      <div class="mode-switch" role="group" aria-label="Store list scope">
+        <button
+          type="button"
+          class="btn-tab"
+          [class.active]="viewMode() === 'mine'"
+          (click)="setViewMode('mine')"
+        >
+          My Stores
+        </button>
+        <button
+          type="button"
+          class="btn-tab"
+          [class.active]="viewMode() === 'all'"
+          (click)="setViewMode('all')"
+        >
+          All Platform Stores
+        </button>
+      </div>
+    }
+    <button type="button" class="btn-primary" (click)="openCreate()">+ Create Store</button>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="alert-error" role="alert">{{ error() }}</div>
+}
+
+@if (showForm()) {
+  <section class="form-card">
+    <h2>{{ editingStore() ? 'Edit Store' : 'Create New Store' }}</h2>
+    <form [formGroup]="form" (ngSubmit)="saveStore()" class="store-form" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label for="store-name">Store Name</label>
+          <input id="store-name" type="text" formControlName="name" (input)="onNameInput()" placeholder="Botanical Studio" />
+          @if (form.controls.name.touched && form.controls.name.invalid) {
+            <span class="field-error">Store name is required (min 2 chars).</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="store-slug">Domain Identifier</label>
+          <div class="domain-input">
+            <input id="store-slug" type="text" formControlName="slug" placeholder="botanical-studio" />
+            <span class="domain-suffix">.storva.online</span>
+          </div>
+          @if (form.controls.slug.touched && form.controls.slug.invalid) {
+            <span class="field-error">3-63 chars: lowercase letters, numbers, and hyphens only.</span>
+          }
+        </div>
+
+        <div class="field full">
+          <label for="store-desc">Description</label>
+          <textarea id="store-desc" rows="2" formControlName="description" placeholder="Short description of your store"></textarea>
+        </div>
+
+        <div class="field">
+          <label for="store-logo">Logo URL</label>
+          <input id="store-logo" type="url" formControlName="logoUrl" placeholder="https://..." />
+        </div>
+
+        <div class="field">
+          <label for="store-email">Contact Email</label>
+          <input id="store-email" type="email" formControlName="contactEmail" />
+        </div>
+
+        <div class="field">
+          <label for="store-phone">Contact Phone</label>
+          <input id="store-phone" type="text" formControlName="contactPhone" />
+        </div>
+
+        <div class="field">
+          <label for="store-legal">Legal Business Name</label>
+          <input id="store-legal" type="text" formControlName="legalBusinessName" />
+        </div>
+
+        <div class="field">
+          <label for="store-gstin">GSTIN</label>
+          <input id="store-gstin" type="text" formControlName="gstin" placeholder="22AAAAA0000A1Z5" />
+          @if (form.controls.gstin.touched && form.controls.gstin.invalid) {
+            <span class="field-error">Invalid 15-character GSTIN format.</span>
+          }
+        </div>
+
+        <div class="field">
+          <label for="store-currency">Currency</label>
+          <input id="store-currency" type="text" formControlName="currency" />
+        </div>
+
+        <div class="field">
+          <label for="store-city">City</label>
+          <input id="store-city" type="text" formControlName="city" />
+        </div>
+
+        <div class="field">
+          <label for="store-state">State</label>
+          <select id="store-state" formControlName="state">
+            <option value="">Select state</option>
+            @if (form.controls.state.value && !states.includes(form.controls.state.value)) {
+              <option [value]="form.controls.state.value">{{ form.controls.state.value }} (not valid, choose again)</option>
+            }
+            @for (s of states; track s) {
+              <option [value]="s">{{ s }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="store-whatsapp">WhatsApp number for orders</label>
+        <input id="store-whatsapp" type="tel" formControlName="whatsappNumber" placeholder="+91 98765 43210" />
+      </div>
+
+      <div class="checkbox-row">
+        <label><input type="checkbox" formControlName="showPhone" /> Show phone on storefront</label>
+        <label><input type="checkbox" formControlName="showAddress" /> Show address on storefront</label>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn-secondary" (click)="cancelForm()">Cancel</button>
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving...' : editingStore() ? 'Save Changes' : 'Create Store' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (loading()) {
+  <app-loading-spinner message="Loading stores..." />
+} @else if (stores().length === 0) {
+  <div class="empty-card">
+    <h2>No stores yet</h2>
+    <p class="muted">Create your first STORVA store to get a dedicated <code>storename.storva.online</code> domain.</p>
+    <button type="button" class="btn-primary" (click)="openCreate()">Create Store</button>
+  </div>
+} @else {
+  <div class="stores-grid">
+    @for (store of stores(); track store.id) {
+      <article class="store-card">
+        <div class="store-card-top">
+          <div>
+            <h3>{{ store.name }}</h3>
+            <p class="store-domain"><code>{{ store.domain }}</code></p>
+          </div>
+          <app-status-badge [variant]="badgeVariant(store.status)" [label]="store.status" />
+        </div>
+
+        @if (store.description) {
+          <p class="store-desc">{{ store.description }}</p>
+        }
+
+        <dl class="store-meta">
+          <div>
+            <dt>Owner</dt>
+            <dd>{{ store.ownerEmail }}</dd>
+          </div>
+          <div>
+            <dt>Plan</dt>
+            <dd>{{ store.plan | uppercase }}</dd>
+          </div>
+        </dl>
+
+        <div class="store-actions">
+          <button type="button" class="btn-secondary" (click)="selectWorkspace(store)">Use Workspace</button>
+          <button type="button" class="btn-secondary" (click)="openEdit(store)">Edit</button>
+          @if (store.status !== 'active' && (store.status !== 'suspended' || isSuperAdmin())) {
+            <button type="button" class="btn-secondary" (click)="setStatus(store, 'active')">Activate</button>
+          }
+          @if (store.status === 'active') {
+            <button type="button" class="btn-secondary" (click)="setStatus(store, 'inactive')">Deactivate</button>
+          }
+          @if (isSuperAdmin() && store.status !== 'suspended') {
+            <button type="button" class="btn-danger" (click)="setStatus(store, 'suspended')">Suspend</button>
+          }
+        </div>
+      </article>
+    }
+  </div>
+}

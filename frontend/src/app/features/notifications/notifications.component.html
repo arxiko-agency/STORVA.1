@@ -1,0 +1,87 @@
+<section class="page-header">
+  <div>
+    <h1>Notifications</h1>
+    <p class="muted">Store alerts, email delivery logs, and notification preferences.</p>
+  </div>
+  @if (appState.activeTenantSlug()) {
+    <div class="header-actions">
+      <button type="button" class="btn-secondary" (click)="unreadOnly.set(!unreadOnly()); loadAll()">
+        {{ unreadOnly() ? 'Show All' : 'Unread Only' }}
+      </button>
+      <button type="button" class="btn-secondary" (click)="markAllRead()">Mark All Read</button>
+      <button type="button" class="btn-secondary" (click)="clearRead()">Clear Read</button>
+    </div>
+  }
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  <div class="notif-layout">
+    <section class="notif-card">
+      <h2>Activity &amp; Alerts</h2>
+      @if (loading()) {
+        <app-loading-spinner message="Loading notifications..." />
+      } @else if (error()) {
+        <div class="alert-error" role="alert">{{ error() }}</div>
+      } @else if (notifications().length === 0) {
+        <p class="muted">No notifications to display.</p>
+      } @else {
+        <ul class="notif-list">
+          @for (n of notifications(); track n.id) {
+            <li [class.unread]="!n.readAt">
+              <div class="notif-head">
+                <strong>{{ n.title }}</strong>
+                <small class="muted">{{ n.createdAt | date: 'short' }}</small>
+              </div>
+              <p>{{ n.body }}</p>
+              <div class="notif-actions">
+                @if (n.link) {
+                  <a [routerLink]="n.link">View</a>
+                }
+                @if (!n.readAt) {
+                  <button type="button" class="btn-link" (click)="markOneRead(n)">Mark as read</button>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <aside class="notif-card">
+      <h2>Preferences</h2>
+      <p class="muted">
+        Email provider:
+        <strong>{{ emailConfigured() ? 'Configured' : 'Not configured (in-app only)' }}</strong>
+      </p>
+      <div class="prefs-list">
+        <label><input type="checkbox" [(ngModel)]="prefs.newOrderInApp" /> New order in-app alerts</label>
+        <label><input type="checkbox" [(ngModel)]="prefs.orderAlerts" /> New order owner emails</label>
+        <label><input type="checkbox" [(ngModel)]="prefs.lowStockInApp" /> Low-stock in-app alerts</label>
+        <label><input type="checkbox" [(ngModel)]="prefs.lowStockEmail" /> Low-stock owner emails</label>
+        <label><input type="checkbox" [(ngModel)]="prefs.customerEmailUpdates" /> Customer order status emails</label>
+      </div>
+      <button type="button" class="btn-primary" [disabled]="savingPrefs()" (click)="savePrefs()">
+        {{ savingPrefs() ? 'Saving...' : 'Save Preferences' }}
+      </button>
+
+      <h3 style="margin-top: 1.25rem;">Recent Email Deliveries</h3>
+      @if (deliveries().length === 0) {
+        <p class="muted">No email deliveries recorded yet.</p>
+      } @else {
+        <ul class="delivery-list">
+          @for (d of deliveries(); track d.id) {
+            <li>
+              <strong>{{ d.subject }}</strong>
+              <small class="muted">{{ d.recipient }} · {{ d.status | uppercase }}</small>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+  </div>
+}

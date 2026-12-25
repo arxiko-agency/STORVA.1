@@ -1,0 +1,10 @@
+<app-navbar />
+<div class="shell-body">
+  <app-sidebar />
+  <main class="shell-content">
+    @if (ready()) {
+      <router-outlet />
+    }
+  </main>
+</div>
+<app-toast-container />

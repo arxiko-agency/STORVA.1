@@ -1,0 +1,27 @@
+<h1>Account &amp; Security</h1>
+<p class="muted">Manage your STORVA profile, and role.</p>
+
+@if (auth.user(); as user) {
+  <div class="account-card">
+    <div class="account-meta">
+      <div><strong>Email:</strong> {{ user.email }}</div>
+      <div><strong>Role:</strong> <code>{{ user.role }}</code></div>
+      <div><strong>Provider:</strong> {{ user.authProvider }}</div>
+    </div>
+
+    @if (error()) {
+      <div class="alert-error" role="alert">{{ error() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="save()" class="account-form" novalidate>
+      <div class="field">
+        <label for="acc-name">Full Name</label>
+        <input id="acc-name" type="text" formControlName="fullName" />
+      </div>
+
+      <button type="submit" class="btn-primary" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Save changes' }}
+      </button>
+    </form>
+  </div>
+}

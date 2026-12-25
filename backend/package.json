@@ -1,0 +1,46 @@
+{
+  "name": "storva-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STORVA SaaS Backend API (Node.js, Express, TypeScript, Mongoose)",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "tsx --test tests/foundation.test.ts tests/auth.test.ts tests/auth-handoff.test.ts tests/stores.test.ts tests/catalog.test.ts tests/storefront.test.ts tests/tenant-host.test.ts tests/cart-checkout.test.ts tests/orders.test.ts tests/payments.test.ts tests/coupons.test.ts tests/subscriptions.test.ts tests/business-features.test.ts tests/notifications.test.ts tests/analytics.test.ts tests/security.test.ts tests/theme-draft.test.ts tests/database.integration.test.ts tests/payments.integration.test.ts",
+    "test:unit": "tsx --test tests/foundation.test.ts tests/auth.test.ts tests/auth-handoff.test.ts tests/stores.test.ts tests/catalog.test.ts tests/storefront.test.ts tests/tenant-host.test.ts tests/cart-checkout.test.ts tests/orders.test.ts tests/payments.test.ts tests/coupons.test.ts tests/subscriptions.test.ts tests/business-features.test.ts tests/notifications.test.ts tests/analytics.test.ts tests/security.test.ts tests/theme-draft.test.ts",
+    "test:db": "tsx --test tests/database.integration.test.ts tests/payments.integration.test.ts tests/refunds-reminders.integration.test.ts tests/tenant-isolation.test.ts tests/database-resilience.test.ts tests/ai.integration.test.ts tests/whatsapp.integration.test.ts tests/engagement.integration.test.ts tests/theme-gating.integration.test.ts tests/shipping-rules.integration.test.ts tests/order-billing-rules.integration.test.ts tests/part3.integration.test.ts tests/part4.integration.test.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^8.7.6",
+    "google-auth-library": "^11.4.1",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.10.5",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

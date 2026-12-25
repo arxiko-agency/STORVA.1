@@ -1,0 +1,94 @@
+<h1>Store &amp; Environment Settings</h1>
+<p class="muted">Configure shipping, GST invoicing, payment toggles, and runtime environment.</p>
+
+@if (storeId) {
+  <div class="settings-card" style="margin-bottom: 1.25rem;">
+    <h2>Shipping, GST &amp; Payment Settings ({{ appState.activeTenantName() }})</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; margin-top: 0.75rem;">
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Flat Shipping Fee (₹)</span>
+        <input type="number" [(ngModel)]="shippingFee" min="0" />
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Free Shipping Above (₹, optional)</span>
+        <input type="number" [(ngModel)]="freeShippingAbove" min="0" />
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Legal Business Name</span>
+        <input type="text" [(ngModel)]="legalBusinessName" />
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>GSTIN (15 characters)</span>
+        <input type="text" [(ngModel)]="gstin" placeholder="32AABCU9603R1ZM" />
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Business State</span>
+        <select [(ngModel)]="businessState">
+          <option value="">Select state</option>
+          @if (businessState && !states.includes(businessState)) {
+            <option [value]="businessState">{{ businessState }} (not valid, choose again)</option>
+          }
+          @for (s of states; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Invoice Prefix</span>
+        <input type="text" [(ngModel)]="invoicePrefix" maxlength="10" />
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 4px;">
+        <span>Default GST Rate (%)</span>
+        <select [(ngModel)]="gstRate">
+          @for (r of gstRates; track r) {
+            <option [ngValue]="r">{{ r }}%</option>
+          }
+        </select>
+      </label>
+    </div>
+
+    <div style="display: flex; gap: 1.25rem; flex-wrap: wrap; margin: 1rem 0;">
+      <label><input type="checkbox" [(ngModel)]="gstEnabled" /> Enable GST Calculation</label>
+      <label><input type="checkbox" [(ngModel)]="pricesIncludeGst" /> Prices Include GST</label>
+      <label><input type="checkbox" [(ngModel)]="codEnabled" /> Enable Cash on Delivery</label>
+      <label><input type="checkbox" [(ngModel)]="onlinePaymentsEnabled" /> Enable Online Payments</label>
+    </div>
+
+    <div style="margin-bottom: 1rem;">
+      <label><input type="checkbox" [(ngModel)]="cartReminderEnabled" /> Email abandoned cart reminders (only to shoppers who opt in)</label>
+      <label style="display: flex; flex-direction: column; gap: 4px; max-width: 220px; margin-top: 0.5rem;">
+        <span>Send after (hours, 1–72)</span>
+        <input type="number" [(ngModel)]="cartReminderDelayHours" min="1" max="72" />
+      </label>
+      <small>Works only when email sending is set up on the STORVA server.</small>
+    </div>
+
+    <button type="button" class="btn-primary" [disabled]="saving()" (click)="saveStoreCommerceSettings()">
+      {{ saving() ? 'Saving...' : 'Save Store Settings' }}
+    </button>
+  </div>
+}
+
+@if (storeId) {
+  <app-shipping-rules />
+}
+
+<div class="settings-card">
+  <h2>Environment &amp; Configuration</h2>
+  <app-whatsapp-link />
+
+  <dl class="settings-list">
+    <div>
+      <dt>Application</dt>
+      <dd>{{ env.appName }} v{{ env.version }}</dd>
+    </div>
+    <div>
+      <dt>Mode</dt>
+      <dd>{{ env.production ? 'Production' : 'Development' }}</dd>
+    </div>
+    <div>
+      <dt>API Base URL</dt>
+      <dd><code>{{ env.apiBaseUrl }}</code></dd>
+    </div>
+  </dl>
+</div>

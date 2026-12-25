@@ -1,0 +1,244 @@
+<section class="page-header">
+  <div>
+    <h1>Storefront Theme Customizer</h1>
+    <p class="muted">
+      Store: <strong>{{ appState.activeTenantName() }}</strong>
+      @if (appState.activeTenantSlug(); as slug) {
+        · <a class="open-link" [href]="storefrontUrl(slug)" target="_blank" rel="noopener">Open Public Storefront ↗</a>
+      }
+    </p>
+  </div>
+  @if (appState.activeTenantSlug()) {
+    <div class="header-actions">
+      @if (publishedAt()) {
+        <span class="muted" style="font-size: 12px; align-self: center;">
+          Published {{ publishedAt() | date: 'short' }}
+        </span>
+      }
+      <button type="button" class="btn-secondary" (click)="saveTheme()" [disabled]="saving()">
+        {{ saving() ? 'Saving Draft...' : 'Save Draft' }}
+      </button>
+      <button type="button" class="btn-primary" (click)="publishTheme()" [disabled]="publishing()">
+        {{ publishing() ? 'Publishing...' : 'Publish Live' }}
+      </button>
+    </div>
+  }
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <p class="muted">Theme settings are stored separately for each store.</p>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else {
+  @if (error()) {
+    <div class="alert-error" role="alert">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <app-loading-spinner message="Loading theme settings..." />
+  } @else {
+    <div class="customizer-layout">
+      <form [formGroup]="form" class="controls-panel" novalidate>
+        <h2>Theme Presets ({{ filteredPresets().length }})</h2>
+        <div class="tier-tabs" role="tablist" aria-label="Template tiers">
+          @for (t of ['ALL', 'FREE', 'GROWTH', 'PRO']; track t) {
+            <button
+              type="button"
+              class="tier-tab"
+              [class.active]="selectedTier() === t"
+              (click)="selectedTier.set($any(t))"
+            >{{ t }}</button>
+          }
+        </div>
+        <div class="preset-list">
+          @for (p of filteredPresets(); track p.id) {
+            <button
+              type="button"
+              class="preset-btn"
+              [class.active]="form.controls.presetId.value === p.id"
+              (click)="applyPreset(p)"
+            >
+              @if (p.previewImage) {
+                <img class="preset-thumb" [src]="p.previewImage" [alt]="p.name" loading="lazy" />
+              } @else {
+                <span class="swatch-dot" [style.background]="p.colors.primary"></span>
+              }
+              <span class="preset-meta">
+                <strong>{{ p.name }}</strong>
+                <small>{{ p.description }}</small>
+                @if (isLocked(p)) {
+                  <span class="lock-label">🔒 Locked</span>
+                }
+                <span class="tier-badge" [class]="'tier-' + (p.tier ?? 'FREE').toLowerCase()">
+                  {{ p.tier ?? 'FREE' }}
+                </span>
+              </span>
+            </button>
+            @if (isLocked(p)) {
+              <a class="upgrade-link" routerLink="/subscriptions">Upgrade to use {{ p.name }}</a>
+            }
+          }
+        </div>
+
+        <h2>Branding &amp; Banner</h2>
+        <div class="field">
+          <label for="th-logo">Store Logo URL</label>
+          <input id="th-logo" type="url" formControlName="logoUrl" placeholder="https://..." />
+          <input type="file" accept="image/*" (change)="onLogoFileSelected($event)" [disabled]="uploadingLogo()" />
+          @if (uploadingLogo()) { <small class="muted">Uploading logo...</small> }
+        </div>
+        <label class="check-row"><input type="checkbox" formControlName="showBanner" /> Show hero banner</label>
+        <div class="field">
+          <label for="th-btitle">Banner Title</label>
+          <input id="th-btitle" type="text" formControlName="bannerTitle" />
+        </div>
+        <div class="field">
+          <label for="th-bsub">Banner Subtitle</label>
+          <input id="th-bsub" type="text" formControlName="bannerSubtitle" />
+        </div>
+        <div class="field">
+          <label for="th-bcta">Banner Button Text</label>
+          <input id="th-bcta" type="text" formControlName="bannerCtaLabel" />
+        </div>
+        <div class="field">
+          <label for="th-bimg">Banner Background Image URL</label>
+          <input id="th-bimg" type="url" formControlName="bannerImageUrl" placeholder="https://..." />
+          <input type="file" accept="image/*" (change)="onBannerFileSelected($event)" [disabled]="uploadingBanner()" />
+          @if (uploadingBanner()) { <small class="muted">Uploading banner...</small> }
+        </div>
+
+        <h2>Brand Colors</h2>
+        <div class="color-grid">
+          <label class="color-field">Primary <input type="color" formControlName="primaryColor" /></label>
+          <label class="color-field">Secondary <input type="color" formControlName="secondaryColor" /></label>
+          <label class="color-field">Background <input type="color" formControlName="backgroundColor" /></label>
+          <label class="color-field">Surface <input type="color" formControlName="surfaceColor" /></label>
+          <label class="color-field">Text <input type="color" formControlName="textColor" /></label>
+          <label class="color-field">Accent <input type="color" formControlName="accentColor" /></label>
+        </div>
+
+        <h2>Typography &amp; Layout</h2>
+        <div class="two-col">
+          <div class="field">
+            <label for="th-hfont">Heading Font</label>
+            <select id="th-hfont" formControlName="headingFont">
+              <option value="Inter">Inter</option>
+              <option value="Playfair Display">Playfair Display</option>
+              <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+              <option value="Merriweather">Merriweather</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Manrope">Manrope</option>
+              <option value="Fraunces">Fraunces</option>
+              <option value="Cormorant Garamond">Cormorant Garamond</option>
+              <option value="Anton">Anton</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="th-bfont">Body Font</label>
+            <select id="th-bfont" formControlName="bodyFont">
+              <option value="Inter">Inter</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+              <option value="Manrope">Manrope</option>
+              <option value="Cormorant Garamond">Cormorant Garamond</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="th-header">Header Alignment</label>
+            <select id="th-header" formControlName="headerStyle">
+              <option value="left">Left</option>
+              <option value="centered">Centered</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="th-cols">Grid Columns</label>
+            <select id="th-cols" formControlName="productColumns">
+              <option [ngValue]="2">2 columns</option>
+              <option [ngValue]="3">3 columns</option>
+              <option [ngValue]="4">4 columns</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="th-card">Card Style</label>
+            <select id="th-card" formControlName="cardStyle">
+              <option value="rounded">Rounded</option>
+              <option value="sharp">Sharp</option>
+              <option value="elevated">Elevated</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="check-row"><input type="checkbox" formControlName="announcementEnabled" /> Enable announcement bar</label>
+        @if (form.controls.announcementEnabled.value) {
+          <div class="field">
+            <label for="th-ann">Announcement Text</label>
+            <input id="th-ann" type="text" formControlName="announcementText" placeholder="Free shipping over ₹999" />
+          </div>
+        }
+      </form>
+
+      <aside class="preview-panel">
+        <div class="preview-bar">
+          <span>Live Preview</span>
+          <div class="preview-toggle">
+            <button type="button" [class.active]="previewMode() === 'desktop'" (click)="previewMode.set('desktop')">Desktop</button>
+            <button type="button" [class.active]="previewMode() === 'mobile'" (click)="previewMode.set('mobile')">Mobile</button>
+          </div>
+        </div>
+        <div
+          class="preview-frame"
+          [class.mobile-view]="previewMode() === 'mobile'"
+          [style.backgroundColor]="form.controls.backgroundColor.value"
+          [style.color]="form.controls.textColor.value"
+          [style.fontFamily]="form.controls.bodyFont.value + ', sans-serif'"
+        >
+          @if (form.controls.announcementEnabled.value && form.controls.announcementText.value) {
+            <div class="pv-ann" [style.backgroundColor]="form.controls.primaryColor.value">
+              {{ form.controls.announcementText.value }}
+            </div>
+          }
+          <div class="pv-head" [class.centered]="form.controls.headerStyle.value === 'centered'">
+            <strong>{{ appState.activeTenantName() }}</strong>
+            <span class="pv-domain">{{ appState.activeTenantSlug() }}.storva.online</span>
+          </div>
+          @if (form.controls.showBanner.value) {
+            <div class="pv-banner" [style.backgroundColor]="form.controls.accentColor.value">
+              <h3 [style.fontFamily]="form.controls.headingFont.value + ', serif'">
+                {{ form.controls.bannerTitle.value }}
+              </h3>
+              <p>{{ form.controls.bannerSubtitle.value }}</p>
+              <span class="pv-btn" [style.backgroundColor]="form.controls.primaryColor.value">
+                {{ form.controls.bannerCtaLabel.value }}
+              </span>
+            </div>
+          }
+          <div class="pv-grid" [style.gridTemplateColumns]="previewMode() === 'mobile' ? 'repeat(2, 1fr)' : 'repeat(' + form.controls.productColumns.value + ', 1fr)'">
+            @for (prod of previewProducts(); track prod.id) {
+              <div
+                class="pv-card"
+                [style.backgroundColor]="form.controls.surfaceColor.value"
+                [class]="'pv-card card-' + form.controls.cardStyle.value"
+              >
+                @if (prod.images.length) {
+                  <img class="pv-thumb" [src]="prod.images[0]" [alt]="prod.name" style="width:100%;object-fit:cover;" />
+                } @else {
+                  <div class="pv-thumb" [style.backgroundColor]="form.controls.accentColor.value"></div>
+                }
+                <div class="pv-card-txt">
+                  <div>{{ prod.name }}</div>
+                  <small>₹{{ prod.price }}</small>
+                </div>
+              </div>
+            } @empty {
+              <p class="muted" style="grid-column: 1 / -1; text-align: center; padding: 16px;">
+                No store products yet. Add products in the Products tab to preview them here.
+              </p>
+            }
+          </div>
+        </div>
+      </aside>
+    </div>
+  }
+}

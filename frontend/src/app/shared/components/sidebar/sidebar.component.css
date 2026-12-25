@@ -1,0 +1,74 @@
+.sidebar {
+  width: 230px;
+  min-height: calc(100vh - 57px);
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  padding: 1.25rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.sidebar.collapsed {
+  display: none;
+}
+
+.workspace-pill {
+  padding: 0.75rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.workspace-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.workspace-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.sidebar-link {
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
+.sidebar-link:hover {
+  background-color: var(--color-surface-elevated);
+  color: var(--color-text);
+}
+
+.sidebar-link.active {
+  background-color: rgba(59, 130, 246, 0.15);
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+}
+
+/* Stretch with the page so the sidebar background and border do not stop early. */
+:host {
+  display: flex;
+}

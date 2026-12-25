@@ -1,0 +1,118 @@
+# Runs the release checks on GitHub. Start by hand: Actions > Release check > Run workflow.
+# Uses throwaway values only. Do not add real secrets to this file.
+name: Release check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports: ['27017:27017']
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run typecheck
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm run build
+      - if: ${{ !cancelled() }}
+        run: npm run test:unit
+      - if: ${{ !cancelled() }}
+        run: npm run test:db
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27017/storva_test
+          RAZORPAY_WEBHOOK_SECRET: ci-dummy-webhook-secret
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm run build
+      - if: ${{ !cancelled() }}
+        run: npm run test
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create throwaway settings and certificate
+        run: |
+          cp .env.example .env
+          for key in MONGO_ROOT_PASSWORD MONGO_APP_PASSWORD JWT_SECRET JWT_REFRESH_SECRET; do
+            sed -i "s|^$key=.*|$key=$(openssl rand -hex 32)|" .env
+          done
+          sed -i "s|^GOOGLE_CLIENT_ID=.*|GOOGLE_CLIENT_ID=ci-dummy.apps.googleusercontent.com|" .env
+          mkdir -p certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=storva.online \
+            -keyout certs/privkey.pem -out certs/fullchain.pem
+      - name: Build and start the production stack
+        run: docker compose -f docker-compose.prod.yml up -d --build
+      - name: Check API health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sk --resolve storva.online:443:127.0.0.1 https://storva.online/api/v1/health | grep -q '"status":"ok"'; then
+              echo "Health OK"; exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Check frontend container health
+        run: |
+          id=$(docker compose -f docker-compose.prod.yml ps -q frontend)
+          for i in $(seq 1 24); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ] && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Check that the app processes do not run as root
+        run: |
+          compose="docker compose -f docker-compose.prod.yml"
+          [ "$($compose exec -T backend id -u)" != 0 ]
+          [ "$($compose exec -T mongodb stat -c %u /proc/1)" != 0 ]
+          # The official nginx image keeps a root master; the workers that serve requests must not be root.
+          $compose exec -T frontend ps -o user,args | tee ps.txt
+          grep -q 'nginx: worker' ps.txt
+          if grep 'nginx: worker' ps.txt | grep -q '^root '; then echo "nginx workers run as root"; exit 1; fi
+      - name: Health and uploaded files survive a restart
+        run: |
+          compose="docker compose -f docker-compose.prod.yml"
+          curl_app() { curl -skf --resolve storva.online:443:127.0.0.1 "https://storva.online$1"; }
+          $compose exec -T backend sh -c 'mkdir -p /app/uploads/tenants/ci && echo persisted > /app/uploads/tenants/ci/check.png'
+          $compose restart backend
+          for i in $(seq 1 30); do curl_app /api/v1/health | grep -q '"status":"ok"' && break; sleep 5; done
+          curl_app /api/v1/health | grep -q '"status":"ok"'
+          curl_app /uploads/tenants/ci/check.png | grep -q persisted
+          $compose up -d --force-recreate backend
+          for i in $(seq 1 30); do curl_app /uploads/tenants/ci/check.png && break; sleep 5; done
+          curl_app /uploads/tenants/ci/check.png | grep -q persisted
+      - name: Back up and test a restore
+        run: |
+          compose="docker compose -f docker-compose.prod.yml"
+          $compose exec -T mongodb sh -c 'mongosh --nodb --quiet --eval "const c = new Mongo(\"mongodb://127.0.0.1:27017\"); c.getDB(\"admin\").auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD); c.getDB(process.env.MONGO_INITDB_DATABASE).restore_check.insertOne({ ok: 1 })"'
+          $compose exec -T backend sh -c 'echo ok > /app/uploads/restore-check.txt'
+          bash scripts/daily-backup.sh
+          bash scripts/test-restore.sh | tee restore.txt
+          grep -q '^restore_check restored=1 live=1$' restore.txt
+          tar -tzf "$(ls -t backups/uploads-*.tar.gz | head -1)" | grep -q 'restore-check.txt'
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs --tail 100

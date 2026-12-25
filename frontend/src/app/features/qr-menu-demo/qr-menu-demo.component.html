@@ -1,0 +1,41 @@
+<a routerLink="/start">Back to business type</a>
+<h1>QR Digital Menu (demo)</h1>
+<p class="warning" role="note">
+  This is a preview. Your entries are not saved and disappear when you leave or reload this page.
+  QR publishing and restaurant ordering are not available yet.
+</p>
+
+<div class="layout">
+  <section>
+    <label for="qr-name">Restaurant name</label>
+    <input id="qr-name" maxlength="60" (input)="restaurant.set($any($event.target).value)" />
+
+    <h2>Add a dish</h2>
+    <label for="qr-dish">Dish name</label>
+    <input id="qr-dish" #dish maxlength="60" />
+    <label for="qr-cat">Category (optional)</label>
+    <input id="qr-cat" #cat maxlength="30" placeholder="Starters" />
+    <label for="qr-price">Price (₹)</label>
+    <input id="qr-price" #price type="number" min="1" inputmode="decimal" (keydown.enter)="add(dish, cat, price)" />
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button type="button" class="add" (click)="add(dish, cat, price)">Add to preview</button>
+  </section>
+
+  <section class="phone" aria-label="Menu preview">
+    <h2>{{ restaurant().trim() || 'Your restaurant' }}</h2>
+    @for (group of groups(); track group[0]) {
+      <h3>{{ group[0] }}</h3>
+      @for (item of group[1]; track item.id) {
+        <div class="row">
+          <span>{{ item.name }}</span>
+          <span>₹{{ item.price }}</span>
+          <button type="button" (click)="remove(item.id)" [attr.aria-label]="'Remove ' + item.name">✕</button>
+        </div>
+      }
+    } @empty {
+      <p>Add a dish to see it here.</p>
+    }
+  </section>
+</div>

@@ -1,0 +1,10 @@
+<div class="toast-stack" aria-live="polite">
+  @for (toast of notifications.messages(); track toast.id) {
+    <div class="toast" [class]="'toast toast-' + toast.level">
+      <span>{{ toast.text }}</span>
+      <button type="button" class="toast-close" (click)="notifications.dismiss(toast.id)" aria-label="Dismiss">
+        ×
+      </button>
+    </div>
+  }
+</div>

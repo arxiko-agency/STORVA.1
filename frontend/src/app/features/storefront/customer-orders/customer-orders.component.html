@@ -1,0 +1,62 @@
+<div class="cust-orders-page">
+  <div class="cust-orders-container">
+    <a class="back-link" [routerLink]="storeLink(slug())">← Back to Storefront</a>
+    <h1>Your Orders</h1>
+
+    @if (loading()) {
+      <app-loading-spinner message="Loading your orders..." />
+    } @else if (error()) {
+      <div class="alert-error" role="alert">{{ error() }}</div>
+    } @else if (orders().length === 0) {
+      <div class="empty-card">
+        <p>You have not placed any orders in this store yet.</p>
+        <a class="btn-primary" [routerLink]="storeLink(slug())">Browse Store</a>
+      </div>
+    } @else {
+      <div class="orders-stack">
+        @for (o of orders(); track o.id) {
+          <article class="order-card">
+            <div class="order-head">
+              <div>
+                <strong>{{ o.orderNumber }}</strong>
+                <small>{{ o.createdAt | date: 'medium' }}</small>
+              </div>
+              <app-status-badge [variant]="badgeVariant(o.orderStatus)" [label]="o.orderStatus" />
+            </div>
+
+            <ul class="items-list">
+              @for (item of o.items; track item.productId) {
+                <li>
+                  <span>{{ item.name }} × {{ item.quantity }}</span>
+                  <span>₹{{ item.lineTotal }}</span>
+                </li>
+              }
+            </ul>
+
+            @if (o.orderStatus === 'delivered' && reviewed(); as done) {
+              <div style="display:grid;gap:0.5rem;margin-bottom:0.75rem">
+                @for (item of o.items; track item.productId) {
+                  @if (!done.has(o.id + ':' + item.productId)) {
+                    <app-review-form [slug]="slug()" [orderId]="o.id" [productId]="item.productId" [name]="item.name" />
+                  } @else {
+                    <small>You reviewed {{ item.name }}.</small>
+                  }
+                }
+              </div>
+            }
+
+            <div class="order-foot">
+              <div>
+                <strong>Total: ₹{{ o.pricing.total }}</strong>
+                <small> · {{ o.paymentMethod | uppercase }} ({{ o.paymentStatus }})</small>
+              </div>
+              @if (canCancel(o.orderStatus)) {
+                <button type="button" class="btn-danger" (click)="cancelOrder(o)">Cancel Order</button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</div>

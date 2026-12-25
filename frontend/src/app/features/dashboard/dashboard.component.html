@@ -1,0 +1,184 @@
+<section class="page-header">
+  <div>
+    <h1>Store Analytics Dashboard</h1>
+    <p class="muted">Active store: <strong>{{ appState.activeTenantName() }}</strong></p>
+  </div>
+  <div class="header-right">
+    @if (appState.activeTenantSlug() && auth.user()?.role !== 'customer') {
+      <div class="range-pills">
+        <button type="button" [class.active]="days() === 7 && !fromDate" (click)="fromDate=''; toDate=''; loadAnalytics(7)">7D</button>
+        <button type="button" [class.active]="days() === 30 && !fromDate" (click)="fromDate=''; toDate=''; loadAnalytics(30)">30D</button>
+        <button type="button" [class.active]="days() === 90 && !fromDate" (click)="fromDate=''; toDate=''; loadAnalytics(90)">90D</button>
+      </div>
+      <div class="range-pills">
+        <button type="button" [class.active]="granularity() === 'daily'" (click)="setGranularity('daily')">Daily</button>
+        <button type="button" [class.active]="granularity() === 'weekly'" (click)="setGranularity('weekly')">Weekly</button>
+        <button type="button" [class.active]="granularity() === 'monthly'" (click)="setGranularity('monthly')">Monthly</button>
+      </div>
+      <input type="date" [(ngModel)]="fromDate" aria-label="From date" />
+      <input type="date" [(ngModel)]="toDate" aria-label="To date" />
+      <button type="button" class="btn-secondary" (click)="loadAnalytics(days())">Apply</button>
+    }
+    <app-status-badge variant="online" label="Live Data" />
+  </div>
+</section>
+
+@if (!appState.activeTenantSlug()) {
+  <div class="empty-card">
+    <h2>Select or create a store first</h2>
+    <p class="muted">Analytics are isolated per store.</p>
+    <a class="btn-primary" routerLink="/stores">Go to Stores</a>
+  </div>
+} @else if (loading()) {
+  <app-loading-spinner message="Loading store analytics..." />
+} @else if (error()) {
+  <div class="alert-error" role="alert">{{ error() }}</div>
+} @else if (report()) {
+  @if (report(); as r) {
+    @if (today(); as t) {
+    <section class="kpi-grid" aria-label="Today">
+      <article class="kpi-card"><span class="kpi-label">Orders today</span><strong class="kpi-value">{{ t.ordersToday }}</strong></article>
+      <article class="kpi-card"><span class="kpi-label">Revenue collected today</span><strong class="kpi-value">₹{{ t.revenueToday | number: '1.0-2' }}</strong></article>
+      <article class="kpi-card"><span class="kpi-label">Orders to confirm</span><strong class="kpi-value">{{ t.toConfirm }}</strong></article>
+      <article class="kpi-card"><span class="kpi-label">Orders to pack / ship</span><strong class="kpi-value">{{ t.toShip }}</strong></article>
+    </section>
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Fulfilment mix</span>
+        @for (f of t.fulfilment; track f.status) {
+          <div>{{ f.status | titlecase }}: <strong>{{ f.count }}</strong></div>
+        } @empty {
+          <div>No orders yet.</div>
+        }
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Store setup</span>
+        @for (s of t.setup; track s.label) {
+          <div>{{ s.done ? '✓' : '○' }} {{ s.label }}</div>
+        }
+      </article>
+    </section>
+    }
+    <section class="kpi-grid">
+      <article class="kpi-card">
+        <span class="kpi-label">Total Orders</span>
+        <strong class="kpi-value">{{ r.summary.totalOrders }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Total Sales</span>
+        <strong class="kpi-value">₹{{ r.summary.totalSales | number: '1.0-2' }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Collected Revenue</span>
+        <strong class="kpi-value">₹{{ r.summary.collectedRevenue | number: '1.0-2' }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Net Revenue</span>
+        <strong class="kpi-value">₹{{ r.summary.netRevenue | number: '1.0-2' }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Pending Orders</span>
+        <strong class="kpi-value">{{ r.summary.pendingOrders }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Completed Orders</span>
+        <strong class="kpi-value">{{ r.summary.completedOrders }}</strong>
+      </article>
+    </section>
+
+    <section class="dash-card">
+      <h2>Sales Trends ({{ r.granularity | titlecase }} · {{ r.from }} to {{ r.to }})</h2>
+      @if (!hasAnySales(r.salesTrends)) {
+        <p class="muted">No sales recorded during this date range.</p>
+      } @else {
+        <div class="trend-bars">
+          @for (pt of r.salesTrends; track pt.key) {
+            <div class="trend-col" [title]="pt.label + ': ₹' + pt.sales + ' (' + pt.orders + ' orders)'">
+              <div
+                class="trend-bar"
+                [style.height.%]="(pt.sales / maxDailySales(r.salesTrends)) * 100"
+              ></div>
+              <small>{{ pt.label }}</small>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <div class="dash-two-col">
+      <section class="dash-card">
+        <h2>Best-Selling Products</h2>
+        @if (r.bestSellingProducts.length === 0) {
+          <p class="muted">No product sales recorded in this period.</p>
+        } @else {
+          <ul class="simple-list">
+            @for (p of r.bestSellingProducts; track p.productId) {
+              <li>
+                <div>
+                  <strong>{{ p.name }}</strong>
+                  <small class="muted">SKU: {{ p.sku }} · {{ p.unitsSold }} sold</small>
+                </div>
+                <strong>₹{{ p.revenue | number: '1.0-2' }}</strong>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="dash-card">
+        <h2>Recent Orders</h2>
+        @if (r.recentOrders.length === 0) {
+          <p class="muted">No recent orders in this period.</p>
+        } @else {
+          <ul class="simple-list">
+            @for (o of r.recentOrders; track o.id) {
+              <li>
+                <div>
+                  <strong>{{ o.orderNumber }}</strong>
+                  <small class="muted">{{ o.customerName }} · {{ o.orderStatus | titlecase }}</small>
+                </div>
+                <strong>₹{{ o.total | number: '1.0-2' }}</strong>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    </div>
+
+    <section class="dash-card">
+      <h2>Product Performance</h2>
+      @if (r.productPerformance.length === 0) {
+        <p class="muted">No active products found.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>SKU</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Units Sold</th>
+                <th>Revenue</th>
+                <th>Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of r.productPerformance; track row.productId) {
+                <tr>
+                  <td>{{ row.name }}</td>
+                  <td>{{ row.sku }}</td>
+                  <td>₹{{ row.price }}</td>
+                  <td>{{ row.stockQuantity }}</td>
+                  <td>{{ row.unitsSold }}</td>
+                  <td>₹{{ row.revenue | number: '1.0-2' }}</td>
+                  <td>{{ row.revenueSharePct }}%</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+}

@@ -1,0 +1,113 @@
+:root {
+  --color-bg: #f6faf7;
+  --color-surface: #ffffff;
+  --color-surface-elevated: #eaf5ed;
+  --color-border: #d4e6d9;
+  --color-text: #051f20;
+  --color-text-muted: #49665c;
+  --color-primary: #163832;
+  --color-primary-hover: #235347;
+  --color-primary-contrast: #ffffff;
+  --color-mint: #daf1de;
+  --color-mint-border: #8eb69b;
+  --color-success: #166534;
+  --color-warning: #b45309;
+  --color-danger: #b91c1c;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+/*
+ * Shared controls for screens that use .btn-* classes or form fields without styling them.
+ * Values match the Products screen. :where() keeps specificity at zero, so component CSS wins.
+ */
+:where(app-admin, app-coupons, app-customers, app-dashboard, app-notifications, app-settings, app-subscriptions, app-reviews, app-review-form)
+  :where(.btn-primary, .btn-secondary) {
+  display: inline-block;
+  appearance: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text);
+  padding: 0.5rem 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+:where(app-admin, app-coupons, app-customers, app-dashboard, app-notifications, app-settings, app-subscriptions, app-reviews, app-review-form)
+  :where(.btn-primary) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+:where(app-admin, app-coupons, app-customers, app-dashboard, app-notifications, app-settings, app-subscriptions, app-reviews, app-review-form)
+  :where(.btn-primary, .btn-secondary):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:where(app-admin, app-coupons, app-customers, app-dashboard, app-notifications, app-settings)
+  :where(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+/* Keeps the two-column coupon fields inside their card. */
+app-coupons .coupon-form-card .field input,
+app-coupons .coupon-form-card .field select {
+  width: 100%;
+  padding-inline: 0.4rem;
+}
+
+@media (max-width: 480px) {
+  app-coupons .coupon-form-card .field-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Instant press feedback and loading placeholders */
+button:active:not(:disabled) { transform: scale(0.97); }
+.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; width: min(1100px, 92vw); }
+.sk-card { aspect-ratio: 3 / 4; border-radius: 12px; background: currentColor; opacity: 0.08; animation: sk 1s ease-in-out infinite alternate; }
+@keyframes sk { to { opacity: 0.16; } }

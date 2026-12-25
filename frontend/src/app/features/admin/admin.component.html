@@ -1,0 +1,91 @@
+<section class="page-header">
+  <div>
+    <h1>Super Admin Console</h1>
+    <p class="muted">Platform-wide stores, subscriptions, and revenue metrics.</p>
+  </div>
+</section>
+
+@if (loading()) {
+  <app-loading-spinner message="Loading platform metrics..." />
+} @else if (error()) {
+  <div class="alert-error" role="alert">{{ error() }}</div>
+} @else if (overview()) {
+  @if (overview(); as ov) {
+    <section class="metrics-grid">
+      <article class="metric-card"><span>Total Stores</span><strong>{{ ov.metrics.totalStores }}</strong></article>
+      <article class="metric-card"><span>Active Stores</span><strong>{{ ov.metrics.activeStores }}</strong></article>
+      <article class="metric-card"><span>Inactive Stores</span><strong>{{ ov.metrics.inactiveStores }}</strong></article>
+      <article class="metric-card"><span>Suspended</span><strong>{{ ov.metrics.suspendedStores }}</strong></article>
+      <article class="metric-card"><span>Total Customers</span><strong>{{ ov.metrics.totalCustomers }}</strong></article>
+      <article class="metric-card"><span>Paid Subscriptions</span><strong>{{ ov.metrics.activePaidSubscriptions }}</strong></article>
+      <article class="metric-card"><span>Total Orders</span><strong>{{ ov.metrics.totalOrders }}</strong></article>
+      <article class="metric-card"><span>Platform GMV</span><strong>₹{{ ov.metrics.platformRevenue }}</strong></article>
+    </section>
+
+    <section class="table-card" style="margin-bottom: 1.25rem;">
+      <h2>Subscription Overview</h2>
+      <p class="muted">
+        Free: <strong>{{ ov.subscriptionBreakdown.free }}</strong> ·
+        Growth: <strong>{{ ov.subscriptionBreakdown.growth }}</strong> ·
+        Premium: <strong>{{ ov.subscriptionBreakdown.pro }}</strong> ·
+        Enterprise: <strong>{{ ov.subscriptionBreakdown.enterprise }}</strong>
+      </p>
+    </section>
+
+    <section class="table-card">
+      <h2>Stores &amp; Subscriptions</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Store</th>
+              <th>Owner</th>
+              <th>Store Status</th>
+              <th>Plan</th>
+              <th>Sub Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of ov.stores; track s.id) {
+              <tr>
+                <td>
+                  <strong>{{ s.name }}</strong>
+                  <div class="muted">{{ s.domain }}</div>
+                </td>
+                <td>{{ s.ownerEmail }}</td>
+                <td>{{ s.status | titlecase }}</td>
+                <td>
+                  <select aria-label="Plan" [ngModel]="s.planId" (ngModelChange)="updateSubscription(s, $event, s.subscriptionStatus)" [disabled]="!s.ownerId || busyId() === s.id">
+                    <option value="free">Free</option>
+                    <option value="growth">Growth</option>
+                    <option value="pro">Premium</option>
+                    <option value="enterprise">Enterprise</option>
+                  </select>
+                </td>
+                <td>
+                  <select aria-label="Subscription status" [ngModel]="s.subscriptionStatus" (ngModelChange)="updateSubscription(s, s.planId, $event)" [disabled]="!s.ownerId || busyId() === s.id">
+                    <option value="free">Free</option>
+                    <option value="trialing">Trialing</option>
+                    <option value="active">Active</option>
+                    <option value="past_due">Past Due</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="expired">Expired</option>
+                  </select>
+                </td>
+                <td>
+                  <button type="button" class="btn-secondary" [disabled]="busyId() === s.id" (click)="toggleStoreSuspension(s)">
+                    {{ s.status === 'suspended' ? 'Reactivate' : 'Suspend' }}
+                  </button>
+                  @if (s.planId !== 'free') {
+                    <button type="button" class="btn-secondary" [disabled]="!s.ownerId || busyId() === s.id" (click)="refundSubscription(s)">Refunded</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+}

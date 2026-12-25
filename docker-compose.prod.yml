@@ -1,0 +1,132 @@
+# Production stack. All variables come from the ROOT .env (see .env.example).
+# backend/.env is NOT read by this file.
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  PORT: 4000
+  # Built from the app user. authSource is the database that owns that user.
+  MONGODB_URI: mongodb://${MONGO_APP_USERNAME:?MONGO_APP_USERNAME is required}:${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD is required}@mongodb:27017/${MONGO_INITDB_DATABASE:-storva}?authSource=${MONGO_INITDB_DATABASE:-storva}
+  CORS_ORIGIN: ${CORS_ORIGIN:?CORS_ORIGIN is required}
+  APP_URL: ${APP_URL:?APP_URL is required}
+  JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+  JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET is required}
+  JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required (Google is the only sign-in method)}
+  ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+  COOKIE_SECURE: "true"
+  PAYMENT_TEST_MODE: "false"
+  RAZORPAY_ALLOW_TEST_KEYS: ${RAZORPAY_ALLOW_TEST_KEYS:-false}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+  WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v26.0}
+  STORVA_WHATSAPP_NUMBER: ${STORVA_WHATSAPP_NUMBER:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+  BREVO_API_KEY: ${BREVO_API_KEY:-}
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+
+# Rotate container logs so they cannot fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  mongodb:
+    logging: *logging
+    image: mongo:7
+    restart: unless-stopped
+    command: ["mongod", "--auth"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?MONGO_ROOT_USERNAME is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_INITDB_DATABASE:-storva}
+      MONGO_APP_USERNAME: ${MONGO_APP_USERNAME:?MONGO_APP_USERNAME is required}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD is required}
+    volumes:
+      - storva_mongo_prod:/data/db
+      - ./mongo/users.js:/docker-entrypoint-initdb.d/10-users.js:ro
+      - ./mongo/healthcheck.js:/opt/storva/healthcheck.js:ro
+    # No "ports": MongoDB is reachable only on the internal "data" network.
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "mongosh", "--nodb", "--quiet", "--norc", "/opt/storva/healthcheck.js"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # One-shot: creates indexes (autoIndex is off in production), then exits.
+  db-init:
+    logging: *logging
+    build:
+      context: ./backend
+    command: ["node", "dist/scripts/createIndexes.js"]
+    restart: "no"
+    environment: *backend-env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks: [data]
+
+  backend:
+    logging: *logging
+    build:
+      context: ./backend
+    restart: unless-stopped
+    environment: *backend-env
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+    volumes:
+      - storva_uploads_prod:/app/uploads
+    # No "ports": all traffic enters through nginx.
+    networks: [data, web]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>r.json()).then(b=>process.exit(b.data.database.pingOk?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    logging: *logging
+    build:
+      context: ./frontend
+      args:
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?GOOGLE_CLIENT_ID is required}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ${TLS_CERT_DIR:-./certs}:/etc/nginx/certs:ro
+    networks: [web]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  data:
+    internal: true
+  web:
+
+volumes:
+  storva_mongo_prod:
+  storva_uploads_prod:

@@ -1,0 +1,128 @@
+@if (loading()) {
+  <div class="pd-loading">
+    <app-loading-spinner message="Loading product..." />
+  </div>
+} @else if (error()) {
+  <div class="pd-error">
+    <h1>Product Not Found</h1>
+    <p>{{ error() }}</p>
+    <a [href]="platformUrl">Back to STORVA</a>
+  </div>
+} @else {
+  @if (detail(); as d) {
+  <div
+    class="pd-page"
+    [ngStyle]="{
+      '--sf-primary': d.theme.colors.primary,
+      '--sf-bg': d.theme.colors.background,
+      '--sf-surface': d.theme.colors.surface,
+      '--sf-text': d.theme.colors.text,
+      '--sf-accent': d.theme.colors.accent
+    }"
+  >
+    <div class="pd-container">
+      <a class="pd-back" [routerLink]="storeLink(d.store.slug)">← Back to {{ d.store.name }}</a>
+
+      <div class="pd-layout">
+        <div class="pd-gallery">
+          <div class="pd-main-img">
+            @if (d.product.images.length > 0) {
+              <img [src]="d.product.images[activeImageIndex()].url" [alt]="d.product.name" />
+            } @else {
+              <div class="pd-placeholder">{{ d.product.name.charAt(0) }}</div>
+            }
+          </div>
+          @if (d.product.images.length > 1) {
+            <div class="pd-thumbs">
+              @for (img of d.product.images; track $index) {
+                <button
+                  type="button"
+                  class="pd-thumb"
+                  [class.active]="activeImageIndex() === $index"
+                  (click)="activeImageIndex.set($index)"
+                >
+                  <img [src]="img.url" [alt]="d.product.name" />
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="pd-info">
+          <span class="pd-sku">SKU: <code>{{ d.product.sku }}</code></span>
+          <h1>{{ d.product.name }}</h1>
+
+          <div class="pd-price-row">
+            @if (d.product.salePrice !== null && d.product.salePrice !== undefined) {
+              <strong class="pd-price">₹{{ d.product.salePrice }}</strong>
+              <span class="pd-strike">₹{{ d.product.price }}</span>
+            } @else {
+              <strong class="pd-price">₹{{ d.product.price }}</strong>
+            }
+            <span
+              class="pd-avail"
+              [class.out]="!d.product.isAvailable || (d.product.trackInventory && d.product.stockQuantity <= 0)"
+            >
+              {{
+                d.product.isAvailable && (!d.product.trackInventory || d.product.stockQuantity > 0)
+                  ? 'In Stock'
+                  : 'Out of Stock'
+              }}
+            </span>
+          </div>
+
+          @if (d.categories.length > 0) {
+            <div class="pd-cats">
+              @for (cat of d.categories; track cat.id) {
+                <span class="pd-cat-tag">{{ cat.name }}</span>
+              }
+            </div>
+          }
+
+          @if (d.reviews?.count) {
+            <p>★ {{ d.reviews!.average }} / 5 · {{ d.reviews!.count }} review(s)</p>
+          }
+
+          <p class="pd-desc">{{ d.product.description || 'No description provided.' }}</p>
+
+          <div class="pd-actions">
+            <button
+              type="button"
+              class="pd-add-btn"
+              [disabled]="adding() || !d.product.isAvailable || (d.product.trackInventory && d.product.stockQuantity <= 0)"
+              (click)="addToCart()"
+            >
+              {{
+                !d.product.isAvailable || (d.product.trackInventory && d.product.stockQuantity <= 0)
+                  ? 'Out of Stock'
+                  : adding()
+                    ? 'Adding...'
+                    : 'Add to Cart'
+              }}
+            </button>
+            <a class="pd-checkout-btn" [routerLink]="storeLink(d.store.slug, 'checkout')">Go to Checkout</a>
+            @if (d.product.isAvailable && (!d.product.trackInventory || d.product.stockQuantity > 0)) {
+              @if (whatsappLink(d.store, d.product); as wa) {
+                <a [href]="wa" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:0.75rem;padding:0.8rem;border-radius:8px;background:#0f6b3a;color:#fff;font-weight:600;text-decoration:none">Order on WhatsApp</a>
+              }
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (d.reviews?.items?.length) {
+        <section style="margin-top:2rem">
+          <h2>Customer reviews</h2>
+          @for (r of d.reviews!.items; track r.id) {
+            <article style="border-top:1px solid rgba(128,128,128,0.3);padding:0.75rem 0">
+              <strong>{{ r.rating }}/5</strong> · {{ r.authorName }}
+              <small>(verified buyer, {{ r.createdAt | date: 'mediumDate' }})</small>
+              <p style="white-space:pre-line;overflow-wrap:anywhere">{{ r.text }}</p>
+            </article>
+          }
+        </section>
+      }
+    </div>
+  </div>
+  }
+}

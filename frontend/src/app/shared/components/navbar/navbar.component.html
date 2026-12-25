@@ -1,0 +1,31 @@
+<header class="navbar">
+  <div class="navbar-inner">
+    <div class="navbar-left">
+      <button
+        type="button"
+        class="menu-toggle"
+        (click)="appState.toggleSidebar()"
+        aria-label="Toggle navigation sidebar"
+      >
+        ☰
+      </button>
+      <a class="brand" routerLink="/">
+        <span class="brand-mark">S</span>
+        <span class="brand-name">STORVA</span>
+      </a>
+    </div>
+
+    <nav class="nav-links" aria-label="Primary">
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        Home
+      </a>
+      @if (auth.isAuthenticated()) {
+        <a routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+        <a routerLink="/account" routerLinkActive="active">Account</a>
+        <button type="button" class="nav-logout" (click)="auth.logout()">Logout</button>
+      } @else {
+        <a routerLink="/login" routerLinkActive="active" class="nav-cta">Sign in with Google</a>
+      }
+    </nav>
+  </div>
+</header>

@@ -1,0 +1,21 @@
+# LOCAL DEVELOPMENT ONLY. Production uses docker-compose.prod.yml.
+services:
+  mongodb:
+    image: mongo:7
+    container_name: storva-mongodb
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017" # local development only: no auth, never expose
+    volumes:
+      - storva_mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: storva
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  storva_mongo_data:
